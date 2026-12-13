@@ -9,4 +9,6 @@
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:clipToPadding="false"
+    android:listSelector="@drawable/bg_grid_selector"
+    android:drawSelectorOnTop="true"
     android:gravity="center"/>

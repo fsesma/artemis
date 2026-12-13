@@ -1,24 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Tema base. En API 29+ lo sustituye res/values-v29/styles.xml (Material3). -->
-    <style name="AppBaseTheme" parent="Theme.MaterialComponents.NoActionBar">
-        <!--
-            Theme customizations available in newer API levels can go in
-            res/values-vXX/styles.xml, while customizations related to
-            backward-compatibility can go here.
-        -->
+    <!-- PULSAR: tema único (Material 3 oscuro + paleta propia de colors.xml) para toda la app. -->
+    <style name="Theme.Pulsar" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/pulsar_accent</item>
+        <item name="colorOnPrimary">@color/pulsar_on_accent</item>
+        <item name="colorPrimaryContainer">@color/pulsar_accent_container</item>
+        <item name="colorOnPrimaryContainer">@color/pulsar_on_accent_container</item>
+        <item name="colorSecondary">@color/pulsar_on_surface_variant</item>
+        <item name="colorOnSecondary">@color/pulsar_bg</item>
+        <item name="colorSecondaryContainer">@color/pulsar_surface_highest</item>
+        <item name="colorOnSecondaryContainer">@color/pulsar_on_surface</item>
+        <item name="colorTertiary">@color/pulsar_accent</item>
+        <item name="colorOnBackground">@color/pulsar_on_surface</item>
+        <item name="colorSurface">@color/pulsar_surface</item>
+        <item name="colorOnSurface">@color/pulsar_on_surface</item>
+        <item name="colorSurfaceVariant">@color/pulsar_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/pulsar_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/pulsar_bg</item>
+        <item name="colorSurfaceContainerLow">@color/pulsar_surface_low</item>
+        <item name="colorSurfaceContainer">@color/pulsar_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/pulsar_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/pulsar_surface_highest</item>
+        <item name="colorOutline">@color/pulsar_outline</item>
+        <item name="colorOutlineVariant">@color/pulsar_outline_variant</item>
+        <item name="colorError">@color/pulsar_error</item>
+        <item name="colorAccent">@color/pulsar_accent</item>
+        <item name="android:colorAccent">@color/pulsar_accent</item>
+        <item name="android:colorBackground">@color/pulsar_bg</item>
+        <item name="android:windowBackground">@color/pulsar_bg</item>
+        <item name="android:statusBarColor">@color/pulsar_bg</item>
+        <item name="android:navigationBarColor">@color/pulsar_bg</item>
+        <!-- Diálogos de android.app.AlertDialog (menú del juego, errores, informes) -->
+        <item name="android:alertDialogTheme">@style/PulsarFrameworkDialog</item>
     </style>
+
+    <style name="PulsarFrameworkDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_pulsar_dialog</item>
+        <item name="android:colorBackground">@color/pulsar_surface_high</item>
+        <item name="android:colorAccent">@color/pulsar_accent</item>
+        <item name="android:colorPrimary">@color/pulsar_accent</item>
+        <item name="android:textColorPrimary">@color/pulsar_on_surface</item>
+        <item name="android:textColorSecondary">@color/pulsar_on_surface_variant</item>
+        <item name="android:textColorAlertDialogListItem">@color/pulsar_on_surface</item>
+        <item name="android:colorControlHighlight">@color/pulsar_hairline</item>
+    </style>
+
+    <!-- Tema base. En API 29+ res/values-v29/styles.xml añade forceDarkAllowed. -->
+    <style name="AppBaseTheme" parent="Theme.Pulsar" />
 
     <!-- Application theme. -->
     <style name="AppTheme" parent="AppBaseTheme">
-        <!-- All customizations that are NOT specific to a particular API-level can go here. -->
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:statusBarColor">#1A1A1A</item>
-        <item name="android:navigationBarColor">#1A1A1A</item>
-        <item name="android:colorBackground">#1A1A1A</item>
-        <item name="android:windowBackground">#1A1A1A</item>
     </style>
 
     <style name="StreamBaseTheme" parent="AppBaseTheme">
@@ -30,28 +64,38 @@
 
     <!-- Stream activity theme -->
     <style name="StreamTheme" parent="StreamBaseTheme">
-        <!-- All customizations that are NOT specific to a particular API-level can go here. -->
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <!-- Added for API 34+ where ImageButton requires these color attrs to inflate -->
+        <!-- API 34+: ImageButton necesita estos atributos de color para inflarse. Normal en blanco; acento PULSAR. -->
         <item name="android:colorControlNormal">@android:color/white</item>
-        <item name="android:colorControlHighlight">@android:color/white</item>
-        <item name="android:colorAccent">@android:color/white</item>
-        <item name="android:colorControlActivated">@android:color/white</item>
+        <item name="android:colorControlHighlight">@color/pulsar_hairline</item>
+        <item name="android:colorAccent">@color/pulsar_accent</item>
+        <item name="android:colorControlActivated">@color/pulsar_accent</item>
         <item name="android:colorButtonNormal">@android:color/white</item>
         <!-- Duplicate non-prefixed color attributes for AppCompat widgets -->
         <item name="colorControlNormal">@android:color/white</item>
-        <item name="colorControlHighlight">@android:color/white</item>
-        <item name="colorAccent">@android:color/white</item>
-        <item name="colorControlActivated">@android:color/white</item>
+        <item name="colorControlHighlight">@color/pulsar_hairline</item>
+        <item name="colorAccent">@color/pulsar_accent</item>
+        <item name="colorControlActivated">@color/pulsar_accent</item>
         <item name="colorButtonNormal">@android:color/white</item>
     </style>
 
-    <style name="SettingsTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:colorBackground">@android:color/transparent</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
+    <style name="SettingsTheme" parent="AppTheme" />
+
+    <!-- PULSAR: botón de icono de las barras (48 dp de área táctil, icono de 24 dp, sin fondo). -->
+    <style name="PulsarIconButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:tint">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <!-- PULSAR: texto de "buscando" y estados vacíos. -->
+    <style name="PulsarStatusText">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <declare-styleable name="ApertureViewGroup">

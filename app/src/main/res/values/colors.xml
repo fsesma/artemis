@@ -1,3 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- PULSAR: paleta oscura y minimalista con un único acento (cian). La usa Theme.Pulsar (styles.xml). -->
+    <color name="pulsar_bg">#FF0A0C10</color>
+    <color name="pulsar_surface">#FF101318</color>
+    <color name="pulsar_surface_low">#FF13171D</color>
+    <color name="pulsar_surface_container">#FF161A21</color>
+    <color name="pulsar_surface_high">#FF1C2129</color>
+    <color name="pulsar_surface_highest">#FF242A33</color>
+    <color name="pulsar_outline">#FF343B46</color>
+    <color name="pulsar_outline_variant">#FF232831</color>
+    <color name="pulsar_on_surface">#FFE9EDF2</color>
+    <color name="pulsar_on_surface_variant">#FF98A2AE</color>
+    <color name="pulsar_accent">#FF3DD6F5</color>
+    <color name="pulsar_on_accent">#FF001E26</color>
+    <color name="pulsar_accent_container">#FF0C3440</color>
+    <color name="pulsar_on_accent_container">#FFB8F1FF</color>
+    <color name="pulsar_error">#FFFF6B6B</color>
+    <!-- Paneles y HUD sobre el vídeo -->
+    <color name="pulsar_overlay">#E60E1116</color>
+    <color name="pulsar_hud">#B30A0C10</color>
+    <color name="pulsar_hairline">#1FFFFFFF</color>
 </resources>

@@ -45,9 +45,14 @@
         android:layout_marginEnd="10dp"
         android:layout_marginTop="10dp"
         android:layout_gravity="right"
-        android:textAppearance="?android:attr/textAppearanceLarge"
+        android:textSize="14sp"
+        android:textColor="#FFFFFFFF"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
         android:gravity="right"
-        android:background="#80000000"
+        android:background="@drawable/bg_pulsar_hud"
         android:preferKeepClear="true"
         android:visibility="gone" />
 
@@ -68,9 +73,9 @@
             android:textAppearance="?android:attr/textAppearanceSmall"
             android:fontFamily="monospace"
             android:textSize="11sp"
-            android:padding="6dp"
+            android:padding="8dp"
             android:gravity="left"
-            android:background="#B3000000"
+            android:background="@drawable/bg_pulsar_hud"
             android:preferKeepClear="true"
             android:visibility="gone" />
 

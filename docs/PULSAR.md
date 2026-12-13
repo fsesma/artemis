@@ -469,6 +469,33 @@ Límites honestos:
 - La release ya pasa por R8 (`minifyEnabled`), que descartaba el código muerto, así que esta limpieza no cambia el
   rendimiento. Es mantenimiento.
 
+### Diseño: tema oscuro minimalista (2026‑12‑13)
+- **Un solo tema:** `Theme.Pulsar` (Material 3 oscuro) con paleta propia en `values/colors.xml`:
+  - fondo casi negro;
+  - superficies escalonadas;
+  - texto claro;
+  - un único acento cian (`pulsar_accent`).
+  
+  `values-v29` solo añade `forceDarkAllowed`. `SettingsTheme` hereda de `AppTheme` en todas las versiones.
+- **Diálogos de `android.app.AlertDialog`** (menú del juego, errores, informes): `android:alertDialogTheme` apunta a
+  `PulsarFrameworkDialog`, con esquinas de 24 dp, borde fino y botones en el color de acento.
+- **Pantalla de PCs:**
+  - barra superior con iconos de 48 dp tintados y la marca "PULSAR";
+  - tarjetas de PC con `MaterialCardView` (18 dp, borde fino, sin sombra);
+  - pulsación con un selector de la misma forma que la tarjeta (`bg_grid_selector`), así la tarjeta no captura los
+    clics del `GridView`.
+- **Apps:** tarjetas con el mismo estilo y título más sobrio.
+- **Perfiles y "añadir PC":** colores del tema en lugar de valores fijos.
+- **En el juego:**
+  - paneles, botón flotante y acceso rápido con la misma paleta (el estado activo pasa de verde al acento);
+  - estadísticas y avisos con fondo redondeado.
+- `PcView.noPcFoundLayout` pasa a ser `View`, porque el layout de búsqueda ahora es un `LinearLayout`.
+- Quitada la dependencia explícita `androidx.cardview`: ya no se usa directamente y la trae Material.
+- Verificación:
+  - `LayoutInflationTest` infla todos los layouts con `AppTheme`;
+  - capturas en el S24 de la pantalla de PCs y de la lista de apps;
+  - los Ajustes y el menú del juego no se revisaron en capturas.
+
 ## 9. Problemas conocidos
 
 ### Entorno de compilación

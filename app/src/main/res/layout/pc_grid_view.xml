@@ -10,4 +10,6 @@
     android:focusableInTouchMode="true"
     android:nextFocusLeft="@id/settingsButton"
     android:clipToPadding="false"
+    android:listSelector="@drawable/bg_grid_selector"
+    android:drawSelectorOnTop="true"
     android:gravity="center"/>

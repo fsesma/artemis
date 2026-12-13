@@ -715,6 +715,12 @@
     <string name="title_keep_display_refresh">Mantener la frecuencia alta de la pantalla (experimental)</string>
     <string name="summary_keep_display_refresh">No pide bajar la pantalla a los FPS del stream (p. ej. 120 Hz con 60 FPS). Puede reducir la latencia de presentación y gasta más batería. Sin medir.</string>
 
+    <!-- PULSAR: diseño -->
+    <string name="brand_wordmark" translatable="false">PULSAR</string>
+    <string name="cd_settings">Ajustes</string>
+    <string name="cd_help">Ayuda</string>
+    <string name="cd_add_pc">Añadir PC manualmente</string>
+
     <!-- PULSAR Fase 7: perfiles de rendimiento -->
     <string name="title_performance_profile">Perfil de rendimiento</string>
     <string name="summary_performance_profile">Estable: máxima fluidez, más latencia. Equilibrado: la configuración medida. Baja latencia: mínima latencia y opciones de baja latencia del decodificador si las admite. Personalizado: usa los ajustes de abajo.</string>
