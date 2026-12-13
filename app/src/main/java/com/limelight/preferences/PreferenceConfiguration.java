@@ -652,6 +652,13 @@ public class PreferenceConfiguration {
         config.preferLowerDelays = false; // LFR es experimental: solo en "Personalizado"
     }
 
+    /** PULSAR: el panel táctil del mando mueve el ratón desde el cliente (con su sensibilidad) en vez de ir al PC como panel. */
+    public static void saveGamepadTouchpadAsMouse(Context context, boolean asMouse) {
+        ProfilesManager.getInstance().getOverlayingSharedPreferences(context).edit()
+                .putBoolean(GAMEPAD_TOUCHPAD_AS_MOUSE_PREF_STRING, asMouse)
+                .apply();
+    }
+
     public static boolean getPreferLowerDelays(Context context) {
         SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
         // default true: favor lower delay unless user opts out

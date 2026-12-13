@@ -101,6 +101,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.ImageButton;
 import android.widget.SeekBar;
+import android.widget.CheckBox;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.PreferenceManager;
@@ -314,6 +315,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private View touchpadSensitivityPanel;
     private TextView touchpadSensitivityLabel;
     private SeekBar touchpadSensitivitySeekBar;
+    private CheckBox touchpadAsMouseCheck;
     private static final int TOUCHPAD_SENSITIVITY_STEP = 5; // % por paso del slider (rango 10-300 %)
 
     // Queue for batching commitText payloads
@@ -869,6 +871,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         findViewById(R.id.touchpadSensitivityHeader).setOnTouchListener(
                 new DragClickListener(touchpadSensitivityPanel, null));
         findViewById(R.id.touchpadSensitivityClose).setOnClickListener(v -> toggleTouchpadSensitivityPanel());
+        // PULSAR: con un mando, Android junta mando y panel táctil en un solo dispositivo y, por defecto, el panel va al
+        // PC como panel del mando (coordenadas absolutas): ahí la sensibilidad la decide el PC. La de PULSAR solo se
+        // aplica cuando el panel mueve el ratón desde aquí (gamepadTouchpadAsMouse). ControllerHandler lee este mismo
+        // prefConfig en cada evento, así que el cambio es inmediato.
+        touchpadAsMouseCheck = findViewById(R.id.touchpadAsMouseCheck);
+        touchpadAsMouseCheck.setOnCheckedChangeListener((button, checked) -> {
+            if (checked == prefConfig.gamepadTouchpadAsMouse) return;
+            prefConfig.gamepadTouchpadAsMouse = checked;
+            PreferenceConfiguration.saveGamepadTouchpadAsMouse(Game.this, checked);
+            updateTouchpadModeViews();
+        });
         touchpadSensitivitySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -897,7 +910,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         int current = Math.abs(prefConfig.trackpadSensitivityX);
         touchpadSensitivitySeekBar.setProgress(Math.round((float) current / TOUCHPAD_SENSITIVITY_STEP));
         updateTouchpadSensitivityLabel(current);
+        touchpadAsMouseCheck.setChecked(prefConfig.gamepadTouchpadAsMouse);
+        updateTouchpadModeViews();
         touchpadSensitivityPanel.setVisibility(View.VISIBLE);
+    }
+
+    private void updateTouchpadModeViews() {
+        boolean asMouse = prefConfig.gamepadTouchpadAsMouse;
+        touchpadSensitivitySeekBar.setEnabled(asMouse);
+        touchpadSensitivityLabel.setAlpha(asMouse ? 1f : 0.5f);
+        ((TextView) findViewById(R.id.touchpadSensitivityHint)).setText(
+                asMouse ? R.string.touchpad_sensitivity_hint : R.string.touchpad_sensitivity_hint_off);
     }
 
     /**

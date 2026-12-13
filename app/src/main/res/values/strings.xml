@@ -430,6 +430,8 @@
     <string name="quick_touchpad_sensitivity">Sensibilidad del panel táctil</string>
     <string name="touchpad_sensitivity_label">Panel táctil del mando: %1$d %%</string>
     <string name="touchpad_sensitivity_hint">Se aplica al momento y se guarda. Arrastra la cabecera para mover el panel.</string>
+    <string name="touchpad_as_mouse_toggle">Mover el ratón del PC con esta sensibilidad</string>
+    <string name="touchpad_sensitivity_hint_off">Desactivado: el panel táctil llega al PC como panel del mando y la sensibilidad la decide el PC (por ejemplo, Steam). Actívalo para usar la de PULSAR.</string>
     <string name="close">Cerrar</string>
     <string name="dialog_custom_resolution">La resolución se aplica al salir de los ajustes.</string>
     <string name="summary_custom_resolution">Añade una resolución con el formato ancho x alto. Las resoluciones poco comunes pueden no funcionar.\nEj.: 1920x1080\nSi no es la resolución nativa, puede no cubrir la zona del notch. Con la misma relación de aspecto puedes elegir «Estirar» para ocupar toda la pantalla.</string>

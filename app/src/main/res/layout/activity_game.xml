@@ -199,6 +199,16 @@
                 android:contentDescription="@string/close" />
         </LinearLayout>
 
+        <CheckBox
+            android:id="@+id/touchpadAsMouseCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/touchpad_as_mouse_toggle"
+            android:textColor="#FFFFFFFF"
+            android:textSize="13sp"
+            android:focusable="false" />
+
         <SeekBar
             android:id="@+id/touchpadSensitivitySeekBar"
             android:layout_width="match_parent"
@@ -209,6 +219,7 @@
             android:focusable="false" />
 
         <TextView
+            android:id="@+id/touchpadSensitivityHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
