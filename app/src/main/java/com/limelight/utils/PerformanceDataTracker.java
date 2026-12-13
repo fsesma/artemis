@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.preference.PreferenceManager;
 import android.util.Log;
 
+import com.limelight.R;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -137,6 +139,26 @@ public class PerformanceDataTracker {
     public String getLog(Context context) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         return prefs.getString(PREF_KEY_LOG, "");
+    }
+
+    /** Registros guardados como texto legible, o null si no hay ninguno. */
+    public String toText(Context context) {
+        StringBuilder sb = new StringBuilder(context.getString(R.string.perf_log_header));
+        try {
+            JSONArray logs = new JSONArray(getLog(context));
+            if (logs.length() == 0) return null;
+            for (int i = 0; i < logs.length(); i++) {
+                JSONObject e = logs.getJSONObject(i);
+                sb.append("\n\n").append(context.getString(R.string.perf_log_entry,
+                        e.optString(FIELD_DATETIME), e.optString(FIELD_DEVICE), e.optString(FIELD_OS_VERSION),
+                        e.optString(FIELD_APP_VERSION), e.optString(FIELD_CODEC), e.optString(FIELD_RESOLUTION),
+                        e.optString(FIELD_FRAME_RATE), e.optString(FIELD_BITRATE), e.optString(FIELD_FRAME_PACING),
+                        e.optString(FIELD_DECODING_TIME), e.optString(FIELD_AVERAGE), e.optString(FIELD_STATS_LOG)));
+            }
+        } catch (Exception e) {
+            return null; // sin registros o formato antiguo ilegible
+        }
+        return sb.append('\n').toString();
     }
 
     public void clearLogs(Context context) {

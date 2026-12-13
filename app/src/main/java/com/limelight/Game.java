@@ -1654,7 +1654,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         decoderRenderer.getMinDecoderLatencyFullLog(),
                         String.valueOf((prefConfig.bitrate / 1000)),
                         displayWidth + "x" + displayHeight,
-                        prefConfig.fps + " hz",
+                        prefConfig.fps + " FPS",
                         decoderRenderer.getAverageDecoderLatency() + " ms",
                         PreferenceConfiguration.getSelectedFramePacingName(getBaseContext()),
                         formatCurrentTime(System.currentTimeMillis())

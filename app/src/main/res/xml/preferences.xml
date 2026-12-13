@@ -871,9 +871,9 @@
             android:title="@string/title_checkbox_enable_perf_logging"
             app:iconSpaceReserved="false" />
         <Preference
-            android:key="share_performance_logs"
-            android:summary="@string/summary_share_performance_logs"
-            android:title="@string/title_share_performance_logs_button"
+            android:key="export_performance_logs"
+            android:summary="@string/summary_export_performance_logs"
+            android:title="@string/title_export_performance_logs"
             android:dependency="checkbox_enable_perf_logging"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>

@@ -128,12 +128,9 @@
     <string name="perf_overlay_netlatency">Latencia media de red: %1$d ms (variación: %2$d ms)</string>
     <string name="perf_overlay_dectime">Tiempo medio de decodificación: %1$.2f ms</string>
 
-    <!-- Compartir registros de rendimiento (heredado; pendiente de decisión, ver docs/PULSAR.md §9) -->
-    <string name="email_prefix_message">Envía este correo tal cual a artemistics.logs@gmail.com para colaborar con la comunidad.\nTus datos de rendimiento ayudan a ampliar el conjunto de datos publicado en:\nhttps://tinyurl.com/artemis-performance\n\n</string>
-    <string name="email_recipient">artemistics.logs@gmail.com</string>
-    <string name="email_subject">Artemistics - Registro de rendimiento</string>
-    <string name="email_chooser_title">Enviar registro de rendimiento…</string>
-    <string name="toast_no_email_clients">No hay ninguna aplicación de correo instalada.</string>
+    <!-- Registros de rendimiento (solo locales) -->
+    <string name="perf_log_header">PULSAR: registros de rendimiento (mejor sesión de cada configuración)</string>
+    <string name="perf_log_entry">%1$s\nDispositivo: %2$s (API %3$s) · PULSAR %4$s\nCódec: %5$s · %6$s · %7$s · %8$s Mbps\nRitmo de fotogramas: %9$s\nDecodificación: mínima %10$s ms · media %11$s\n%12$s</string>
     <string name="toast_no_logs">Todavía no hay datos de rendimiento guardados.</string>
 
     <!-- Lista de aplicaciones -->
@@ -419,8 +416,8 @@
     <string name="summary_auto_orientation">La transmisión usa la orientación que tenga el dispositivo al empezar.</string>
     <string name="title_import_special_button">Importar teclas personalizadas</string>
     <string name="summary_import_special_button">Aparecen en el menú atrás y en «Enviar teclas especiales».\nNota: sustituye la configuración actual; haz una copia antes.</string>
-    <string name="summary_share_performance_logs">Comparte tus datos de rendimiento con amigos o con la comunidad</string>
-    <string name="title_share_performance_logs_button">Compartir registros de rendimiento</string>
+    <string name="title_export_performance_logs">Exportar registros de rendimiento</string>
+    <string name="summary_export_performance_logs">Guarda los registros en un archivo .txt donde elijas. No se envían a ningún sitio.</string>
     <string name="title_software_update">Actualizaciones</string>
     <string name="summary_software_update">Descarga la última versión de PULSAR en GitHub</string>
     <string name="title_follow_update">Seguir actualizaciones</string>

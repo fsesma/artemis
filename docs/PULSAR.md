@@ -181,12 +181,23 @@ el audio ni los controles.
 - `androidResources.localeFilters = ["es"]`: descarta las traducciones de AndroidX/Material a otros ~90 idiomas.
   Medido en el APK arm64 de depuración: `resources.arsc` pasa de 1 476 084 a 759 744 bytes (−49 %).
 - Limitación: en un teléfono configurado en otro idioma, los textos del propio sistema (p. ej. botones estándar de algunos
-  diálogos de preferencias) siguen el idioma del sistema. Forzar el español en toda la app es posible (`AppCompatDelegate.setApplicationLocales`), pero queda pendiente de decisión.
+  diálogos de preferencias) siguen el idioma del sistema. Resuelto en la decisión 2 (ver abajo).
 
 **Verificación**
 - `assembleDebug` correcto: dos APK (`arm64-v8a`, `armeabi-v7a`), cada uno solo con su `lib/`; locales del APK: solo `es`.
 - Comprobación con parser XML: ninguna cadena referenciada sin definir; mismas claves que la base salvo las retiradas a propósito.
 - Tests unitarios: **50/50** (antes 46/51).
+
+### Decisiones tras la Fase 4 (aprobadas 2026‑12‑13)
+1. **Registros de rendimiento solo locales.** Se retira "Compartir registros de rendimiento", que enviaba los datos por
+   correo a `artemistics.logs@gmail.com` (dirección de terceros heredada de Artemis). Ahora "Exportar registros de
+   rendimiento" abre el selector del sistema (`ACTION_CREATE_DOCUMENT`) y guarda `pulsar_rendimiento.txt`, legible y en
+   español, donde elija el usuario. Nada sale del dispositivo. `provider_file_paths.xml` se reduce a la única ruta en uso
+   (caché externa); antes exponía todo el almacenamiento externo, `files/` y `cache/`.
+   La tasa se guarda como "FPS" (antes "hz", era la tasa de fotogramas pedida).
+2. **Español forzado.** `ArtemisApplication` llama a `AppCompatDelegate.setApplicationLocales("es")`: en API 33+ lo guarda
+   el sistema como idioma de la app; en API 26–32 AppCompat lo aplica a cada `AppCompatActivity` (todas las de la app).
+   Así también salen en español los textos del sistema y de AndroidX en teléfonos configurados en otro idioma.
 
 ## 9. Problemas conocidos
 
@@ -198,7 +209,5 @@ el audio ni los controles.
 ### Hallazgos para fases posteriores
 - **Fondo de `StreamBaseTheme`**: `values/` decía "transparente para evitar overdraw", pero `values-v24` lo anulaba
   siempre con negro. Se conserva el negro (comportamiento real). Probar transparente midiendo en la Fase 6.
-- **"Compartir registros de rendimiento"**: envía por correo los datos de rendimiento a `artemistics.logs@gmail.com`
-  (dirección de terceros, heredada). Pendiente de decisión; candidato a sustituirse por los informes de sesión locales (Fase 7).
 - **Prueba de red**: `ServerHelper.CONNECTION_TEST_SERVER` usa el servidor público de pruebas de Moonlight.
   Funciona; se documenta como dependencia externa.
