@@ -66,8 +66,11 @@
             android:layout_marginTop="10dp"
             android:layout_gravity="left"
             android:textAppearance="?android:attr/textAppearanceSmall"
+            android:fontFamily="monospace"
+            android:textSize="11sp"
+            android:padding="6dp"
             android:gravity="left"
-            android:background="#80000000"
+            android:background="#B3000000"
             android:preferKeepClear="true"
             android:visibility="gone" />
 

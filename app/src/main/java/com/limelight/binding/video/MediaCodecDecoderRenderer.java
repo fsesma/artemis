@@ -19,10 +19,9 @@ import com.limelight.R;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
-import com.limelight.utils.TrafficStatsHelper;
+import com.limelight.pulsar.telemetry.StreamTelemetry;
+import com.limelight.pulsar.telemetry.TelemetryMonitor;
 
-import android.annotation.SuppressLint;
-import android.util.LongSparseArray;
 import android.app.Activity;
 import android.content.Context;
 import android.media.MediaCodec;
@@ -31,7 +30,6 @@ import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 import android.media.MediaCodec.BufferInfo;
 import android.media.MediaCodec.CodecException;
-import android.net.TrafficStats;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -51,9 +49,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private volatile boolean forceTightThresholds = false;
     /** Toggle tight frame pacing thresholds globally. */
     public void setForceTightThresholds(boolean v) { this.forceTightThresholds = v; }
-    // Toggle at runtime if needed
-    // Decode latency tracking: map PTS(us) -> enqueue time (ns)
-    private final LongSparseArray<Long> enqueueNsByPtsUs = new LongSparseArray<>();
+    // PULSAR telemetría: colector de la sesión (siempre activo) y bucle de 1 Hz (panel y registro)
+    private final StreamTelemetry telemetry = new StreamTelemetry();
+    private volatile TelemetryMonitor telemetryMonitor; // se crea en setup(); lo leen otros hilos
 
     // When preferLowerDelays=true we use this configurable timeout (µs) for output dequeue.
 // When preferLowerDelays=false we force 0µs (non-blocking, latest-frame rendering).
@@ -71,37 +69,31 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             } else {
                 videoDecoder.releaseOutputBuffer(bufferIndex, frameTimeNanos);
             }
+            telemetry.onRendered();
         } catch (Throwable t) {
             try {
                 // Fallback to immediate if timestamped release fails for any reason
                 videoDecoder.releaseOutputBuffer(bufferIndex, true);
+                telemetry.onRendered();
             } catch (Throwable ignored) {}
         }
     }
     private int getOutputDequeueTimeoutUs(){ return preferLowerDelays ? Math.max(250, preferLowerDelaysTimeoutUs) : preferLowerDelaysTimeoutUs; }
 
-    // Update stats using real decode time: enqueue->dequeue, instead of uptime - PTS
-    private void updateDecodeLatencyStats(long presentationTimeUs) {
-        Long enqNs = enqueueNsByPtsUs.get(presentationTimeUs);
-        if (enqNs != null) {
-            enqueueNsByPtsUs.delete(presentationTimeUs);
-            long decMs = (System.nanoTime() - enqNs) / 1_000_000L;
-            if (decMs >= 0 && decMs < 1000) {
-                activeWindowVideoStats.decoderTimeMs += decMs;
-                if (!USE_FRAME_RENDER_TIME) {
-                    activeWindowVideoStats.totalTimeMs += decMs;
-                }
-            }
-        }
-    }
 
     public void setPreferLowerDelays(boolean v) { this.preferLowerDelays = v; }
 
+    // PULSAR: toda liberación de búfer de salida pasa por aquí (o por releaseWithPolicy) para contarla
+    private void renderOutput(int bufferIndex, long renderTimestampNs) {
+        videoDecoder.releaseOutputBuffer(bufferIndex, renderTimestampNs);
+        telemetry.onRendered();
+    }
 
-    private static final boolean USE_FRAME_RENDER_TIME = false;
-    private static final boolean FRAME_RENDER_TIME_ONLY = USE_FRAME_RENDER_TIME && false;
+    private void dropOutput(int bufferIndex) {
+        videoDecoder.releaseOutputBuffer(bufferIndex, false);
+        telemetry.onDropped();
+    }
 
-    // Used on versions < 5.0
 
     private MediaCodecInfo avcDecoder;
     private MediaCodecInfo hevcDecoder;
@@ -166,19 +158,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private long initialExceptionTimestamp;
     private static final int EXCEPTION_REPORT_DELAY_MS = 3000;
 
-    private VideoStats activeWindowVideoStats;
-    private VideoStats lastWindowVideoStats;
-    private VideoStats globalVideoStats;
-
     private long lastTimestampUs;
     private int lastFrameNumber;
     private int refreshRate;
     private PreferenceConfiguration prefs;
 
-    private float minDecodeTime = Float.MAX_VALUE;
-    private String minDecodeTimeFullLog = "";
-
-    private long lastNetDataNum;
     private LinkedBlockingQueue<Integer> outputBufferQueue = new LinkedBlockingQueue<>();
     private static final int OUTPUT_BUFFER_QUEUE_LIMIT = 2;
     private long lastRenderedFrameTimeNanos;
@@ -352,10 +336,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.glRenderer = glRenderer;
         this.perfListener = perfListener;
         this.invertResolution = invertResolution;
-
-        this.activeWindowVideoStats = new VideoStats();
-        this.lastWindowVideoStats = new VideoStats();
-        this.globalVideoStats = new VideoStats();
 
         avcDecoder = findAvcDecoder();
         if (avcDecoder != null) {
@@ -573,6 +553,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             MediaCodecInfo __info = videoDecoder.getCodecInfo();
             String __name = (__info != null) ? __info.getName() : "<unknown>";
             LimeLog.info("Decoder name: " + __name);
+            telemetry.setDecoderName(__name);
         } catch (Throwable t) {
             LimeLog.info("Decoder name: <unavailable>");
         }
@@ -591,6 +572,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         LimeLog.info("Input format: "+inputFormat);
 
         videoDecoder.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT);
+
+        // Avisos de presentación solo con panel o registro activos: la ruta por defecto no cambia
+        TelemetryMonitor monitor = telemetryMonitor;
+        if (monitor != null && monitor.handler() != null && (prefs.enablePerfOverlay || prefs.enablePerfLogging)) {
+            videoDecoder.setOnFrameRenderedListener(monitor, monitor.handler());
+        }
 
         // Start the decoder
         videoDecoder.start();
@@ -730,20 +717,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             }
         }
 
-        if (USE_FRAME_RENDER_TIME) {
-            videoDecoder.setOnFrameRenderedListener(new MediaCodec.OnFrameRenderedListener() {
-                @Override
-                public void onFrameRendered(MediaCodec mediaCodec, long presentationTimeUs, long renderTimeNanos) {
-                    long delta = (renderTimeNanos / 1000000L) - (presentationTimeUs / 1000);
-                    if (delta >= 0 && delta < 1000) {
-                        if (USE_FRAME_RENDER_TIME) {
-                            activeWindowVideoStats.totalTimeMs += delta;
-                        }
-                    }
-                }
-            }, null);
-        }
-
         return 0;
     }
 
@@ -755,7 +728,25 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.videoFormat = format;
         this.refreshRate = redrawRate;
 
-        return initializeDecoder(false);
+        telemetry.setStreamInfo(codecLabel(format), initialWidth, initialHeight, targetFps);
+        telemetryMonitor = new TelemetryMonitor(activity, telemetry, prefs, perfListener,
+                activity.getWindowManager().getDefaultDisplay());
+        telemetryMonitor.start();
+
+        int err = -1;
+        try {
+            err = initializeDecoder(false);
+        } finally {
+            if (err != 0) telemetryMonitor.stop(); // parar ya el hilo; stop() es idempotente
+        }
+        return err;
+    }
+
+    private static String codecLabel(int format) {
+        String name = (format & MoonBridge.VIDEO_FORMAT_MASK_H264) != 0 ? "H.264"
+                : (format & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC"
+                : (format & MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0 ? "AV1" : "?";
+        return (format & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0 ? name + " 10 bits" : name;
     }
 
     // All threads that interact with the MediaCodec instance must call this function regularly!
@@ -801,6 +792,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 // We don't count flushes as codec recovery attempts
                 if (codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE) {
                     codecRecoveryAttempts++;
+                    telemetry.onCodecRecovery();
                     LimeLog.info("Codec recovery attempt: "+codecRecoveryAttempts);
                 }
 
@@ -1044,16 +1036,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         // ULL: present at next VSYNC (no scheduling)
                         releaseWithPolicy(nextOutputBuffer, System.nanoTime());} else {
                         // Smooth/Balanced: keep timestamp scheduling
-                        videoDecoder.releaseOutputBuffer(nextOutputBuffer, frameTimeNanos);
+                        renderOutput(nextOutputBuffer, frameTimeNanos);
                     }
 
 
                     lastRenderedFrameTimeNanos = frameTimeNanos;
-                    activeWindowVideoStats.totalFramesRendered++;
                 } catch (IllegalStateException ignored) {
                     try {
                         // Try to avoid leaking the output buffer by releasing it without rendering
-                        videoDecoder.releaseOutputBuffer(nextOutputBuffer, false);
+                        dropOutput(nextOutputBuffer);
                     } catch (IllegalStateException e) {
                         // This will leak nextOutputBuffer, but there's really nothing else we can do
                         e.printStackTrace();
@@ -1158,8 +1149,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
                             // Drain non-blocking; keep only the newest buffer
                             while (__idx >= 0) {
+                                telemetry.onDecoded(__tmpInfo.presentationTimeUs, System.nanoTime());
                                 if (__last >= 0) {
-                                    try { videoDecoder.releaseOutputBuffer(__last, false); } catch (Throwable ignored) {}
+                                    try { dropOutput(__last); } catch (Throwable ignored) {}
                                 }
                                 __last = __idx;
                                 __lastPtsUs = __tmpInfo.presentationTimeUs;
@@ -1174,7 +1166,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 if (__lastPtsUs >= 0) {
                                     long __d2pNs = __nowNs - (__lastPtsUs * 1000L);
                                     ewmaDecodeToPresentNs += EWMA_ALPHA * (__d2pNs - ewmaDecodeToPresentNs);
-                                    try { updateDecodeLatencyStats(__lastPtsUs); } catch (Throwable ignored) {}
                                 }
 
                                 continue; // handled this iteration
@@ -1198,14 +1189,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         }
 
                         if (outIndex >= 0) {
-                            // --- flags per gestire le statistiche in modo robusto ---
-                            boolean statsUpdated = false;
-                            boolean frameDropped = false;
-
                             long presentationTimeUs = info.presentationTimeUs;
                             int lastIndex = outIndex;
 
                             numFramesOut++;
+                            telemetry.onDecoded(presentationTimeUs, System.nanoTime());
 
                             // aggiorna inter-arrival
                             if (lastDecoderPtsUs != 0L) {
@@ -1221,12 +1209,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED) {
                                 // Get the last output buffer in the queue
                                 while ((outIndex = videoDecoder.dequeueOutputBuffer(info, getOutputDequeueTimeoutUs())) >= 0) {
-                                    videoDecoder.releaseOutputBuffer(lastIndex, false);
-                                    frameDropped = true; // we're discarding the oldest one
+                                    dropOutput(lastIndex);
 
                                     numFramesOut++;
                                     lastIndex = outIndex;
                                     presentationTimeUs = info.presentationTimeUs;
+                                    telemetry.onDecoded(presentationTimeUs, System.nanoTime());
                                 }
 
                                 if (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS ||
@@ -1247,10 +1235,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                             // ULL: present at next VSYNC (no scheduling)
                                             releaseWithPolicy(lastIndex, System.nanoTime());} else {
                                             // Smooth/Balanced: keep timestamp scheduling
-                                            videoDecoder.releaseOutputBuffer(lastIndex, /* render */ false);
+                                            dropOutput(lastIndex);
                                         }
 
-                                        frameDropped = true;
                                         lastDropNs = nowNs;
                                         recentDrops = Math.min(10, recentDrops + 1);
                                         continue;
@@ -1260,15 +1247,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                         // ULL: present at next VSYNC (no scheduling)
                                         releaseWithPolicy(lastIndex, System.nanoTime());} else {
                                         // Smooth/Balanced: keep timestamp scheduling
-                                        videoDecoder.releaseOutputBuffer(lastIndex, nowNs);
+                                        renderOutput(lastIndex, nowNs);
                                     }
 
                                     lastPresentNs = nowNs;
                                     recentDrops = Math.max(0, recentDrops - 1);
-
-                                    // [STATS] update subito dopo il present
-                                    updateDecodeLatencyStats(presentationTimeUs);
-                                    statsUpdated = true;
 
                                 }
                                 else {
@@ -1304,10 +1287,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                             // ULL: present at next VSYNC (no scheduling)
                                             releaseWithPolicy(lastIndex, System.nanoTime());} else {
                                             // Smooth/Balanced: keep timestamp scheduling
-                                            videoDecoder.releaseOutputBuffer(lastIndex, /* render */ false);
+                                            dropOutput(lastIndex);
                                         }
 
-                                        frameDropped = true;
                                         lastDropNs = nowNs;
                                         recentDrops = Math.min(10, recentDrops + 1);
                                         continue; // niente stats sui frame droppati
@@ -1317,20 +1299,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                         // ULL: present at next VSYNC (no scheduling)
                                         releaseWithPolicy(lastIndex, System.nanoTime());} else {
                                         // Smooth/Balanced: keep timestamp scheduling
-                                        videoDecoder.releaseOutputBuffer(lastIndex, nowNs);
+                                        renderOutput(lastIndex, nowNs);
                                     }
 
                                     lastPresentNs = nowNs;
                                     if (!isLate) lateStreak = 0;
                                     recentDrops = Math.max(0, recentDrops - 1);
 
-                                    // [STATS] update subito dopo il present
-                                    updateDecodeLatencyStats(presentationTimeUs);
-                                    statsUpdated = true;
-
                                 }
-
-                                activeWindowVideoStats.totalFramesRendered++;
                             }
                             else {
                                 // For balanced frame pacing case, the Choreographer callback will handle rendering.
@@ -1343,8 +1319,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 // refresh rate).
                                 if (outputBufferQueue.size() == OUTPUT_BUFFER_QUEUE_LIMIT) {
                                     try {
-                                        videoDecoder.releaseOutputBuffer(outputBufferQueue.take(), false);
-                                        frameDropped = true;
+                                        dropOutput(outputBufferQueue.take());
                                     } catch (InterruptedException e) {
                                         return;
                                     }
@@ -1353,12 +1328,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 // Add this buffer
                                 outputBufferQueue.add(lastIndex);
                                 // NB: in BALANCED non presentiamo qui; lasciamo il fallback stats sotto
-                            }
-
-                            // --- Fallback stats update ---
-                            // If we didn't update the stats in-branch and the frame wasn't dropped,
-                            if (!statsUpdated && !frameDropped) {
-                                updateDecodeLatencyStats(presentationTimeUs);
                             }
 
                         } else {
@@ -1536,10 +1505,19 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // status back to true.
             Thread.currentThread().interrupt();
         }
+
+        stopTelemetry();
+    }
+
+    private void stopTelemetry() {
+        if (telemetryMonitor == null) return;
+        try { videoDecoder.setOnFrameRenderedListener(null, null); } catch (Throwable ignored) {}
+        telemetryMonitor.stop();
     }
 
     @Override
     public void cleanup() {
+        stopTelemetry();
         videoDecoder.release();
     }
 
@@ -1575,12 +1553,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         boolean codecRecovered;
 
         try {
+            long enqueueNs = System.nanoTime();
             videoDecoder.queueInputBuffer(nextInputBufferIndex,
                     0, nextInputBuffer.position(),
                     timestampUs, codecFlags);
 
-            // Track enqueue time for this PTS
-            try { enqueueNsByPtsUs.put(timestampUs, System.nanoTime()); } catch (Throwable ignored) {}
+            // Decodificación = entrega al decodificador → búfer de salida (los CSD no producen salida)
+            if ((codecFlags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                telemetry.onEnqueue(timestampUs, enqueueNs);
+            }
 
             // We need a new buffer now
             nextInputBufferIndex = -1;
@@ -1644,15 +1625,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // Don't bother if we're stopping
             return MoonBridge.DR_OK;
         }
+        final long arrivalNs = System.nanoTime();
 
-        if (lastFrameNumber == 0) {
-            activeWindowVideoStats.measurementStartTimestamp = SystemClock.uptimeMillis();
-        } else if (frameNumber != lastFrameNumber && frameNumber != lastFrameNumber + 1) {
+        if (lastFrameNumber != 0 && frameNumber != lastFrameNumber && frameNumber != lastFrameNumber + 1) {
             // We can receive the same "frame" multiple times if it's an IDR frame.
             // In that case, each frame start NALU is submitted independently.
-            activeWindowVideoStats.framesLost += frameNumber - lastFrameNumber - 1;
-            activeWindowVideoStats.totalFrames += frameNumber - lastFrameNumber - 1;
-            activeWindowVideoStats.frameLossEvents++;
+            telemetry.onFramesLost(frameNumber - lastFrameNumber - 1);
         }
 
         // Reset CSD data for each IDR frame
@@ -1663,102 +1641,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         lastFrameNumber = frameNumber;
-
-        // Flip stats windows roughly every second
-        if (SystemClock.uptimeMillis() >= activeWindowVideoStats.measurementStartTimestamp + 1000) {
-            if (prefs.enablePerfOverlay || prefs.enablePerfLogging) {
-                VideoStats lastTwo = new VideoStats();
-                lastTwo.add(lastWindowVideoStats);
-                lastTwo.add(activeWindowVideoStats);
-                VideoStatsFps fps = lastTwo.getFps();
-                String decoder;
-
-                if ((videoFormat & MoonBridge.VIDEO_FORMAT_MASK_H264) != 0) {
-                    decoder = avcDecoder.getName();
-                } else if ((videoFormat & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0) {
-                    decoder = hevcDecoder.getName();
-                } else if ((videoFormat & MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0) {
-                    decoder = av1Decoder.getName();
-                } else {
-                    decoder = "(unknown)";
-                }
-
-                float decodeTimeMs = (float)lastTwo.decoderTimeMs / lastTwo.totalFramesReceived;
-                long rttInfo = MoonBridge.getEstimatedRttInfo();
-                StringBuilder sb = new StringBuilder();
-                if(prefs.enablePerfOverlayLite){
-                    if(TrafficStatsHelper.getPackageRxBytes(Process.myUid()) != TrafficStats.UNSUPPORTED){
-                        long netData=TrafficStatsHelper.getPackageRxBytes(Process.myUid())+TrafficStatsHelper.getPackageTxBytes(Process.myUid());
-                        if(lastNetDataNum!=0){
-                            sb.append(context.getString(R.string.perf_overlay_lite_bandwidth) + ": ");
-                            float realtimeNetData=(netData-lastNetDataNum)/1024f;
-                            if(realtimeNetData>=1000){
-                                sb.append(String.format("%.2f", realtimeNetData/1024f) +"M/s\t ");
-                            }else{
-                                sb.append(String.format("%.2f", realtimeNetData) +"K/s\t ");
-                            }
-                        }
-                        lastNetDataNum=netData;
-                    }
-//                    sb.append("分辨率：");
-//                    sb.append(initialWidth + "x" + initialHeight);
-                    sb.append(context.getString(R.string.perf_overlay_lite_network_decoding_delay) + ": ");
-                    sb.append(context.getString(R.string.perf_overlay_lite_net,(int)(rttInfo >> 32)));
-                    sb.append(" / ");
-                    sb.append(context.getString(R.string.perf_overlay_lite_dectime,decodeTimeMs));
-                    sb.append("\t");
-                    sb.append(context.getString(R.string.perf_overlay_lite_packet_loss) + ": ");
-                    sb.append(context.getString(R.string.perf_overlay_lite_netdrops,(float)lastTwo.framesLost / lastTwo.totalFrames * 100));
-                    sb.append("\t FPS：");
-                    sb.append(context.getString(R.string.perf_overlay_lite_fps,fps.totalFps));
-//                    sb.append("\n");
-//                    sb.append(context.getString(R.string.perf_overlay_lite_decoder,decoder));
-                }else{
-                    sb.append(context.getString(R.string.perf_overlay_streamdetails, initialWidth + "x" + initialHeight, fps.totalFps)).append('\n');
-                    sb.append(context.getString(R.string.perf_overlay_decoder, decoder)).append('\n');
-                    sb.append(context.getString(R.string.perf_overlay_incomingfps, fps.receivedFps)).append('\n');
-                    sb.append(context.getString(R.string.perf_overlay_renderingfps, fps.renderedFps)).append('\n');
-                    sb.append(context.getString(R.string.perf_overlay_netdrops,
-                            (float)lastTwo.framesLost / lastTwo.totalFrames * 100)).append('\n');
-                    if(TrafficStatsHelper.getPackageRxBytes(Process.myUid()) != TrafficStats.UNSUPPORTED){
-                        long netData=TrafficStatsHelper.getPackageRxBytes(Process.myUid())+TrafficStatsHelper.getPackageTxBytes(Process.myUid());
-                        if(lastNetDataNum!=0){
-                            sb.append(context.getString(R.string.perf_overlay_lite_bandwidth) + ": ");
-                            float realtimeNetData=(netData-lastNetDataNum)/1024f;
-                            if(realtimeNetData>=1000){
-                                sb.append(String.format("%.2f", realtimeNetData/1024f) +"M/s\n");
-                            }else{
-                                sb.append(String.format("%.2f", realtimeNetData) +"K/s\n");
-                            }
-                        }
-                        lastNetDataNum=netData;
-                    }
-                    sb.append(context.getString(R.string.perf_overlay_netlatency,
-                            (int)(rttInfo >> 32), (int)rttInfo)).append('\n');
-                    if (lastTwo.framesWithHostProcessingLatency > 0) {
-                        sb.append(context.getString(R.string.perf_overlay_hostprocessinglatency,
-                                (float)lastTwo.minHostProcessingLatency / 10,
-                                (float)lastTwo.maxHostProcessingLatency / 10,
-                                (float)lastTwo.totalHostProcessingLatency / 10 / lastTwo.framesWithHostProcessingLatency)).append('\n');
-                    }
-                    sb.append(context.getString(R.string.perf_overlay_dectime, decodeTimeMs));
-                }
-                String fullLog = sb.toString();
-                if(prefs.enablePerfOverlay) {
-                    perfListener.onPerfUpdate(fullLog);
-                }
-                // Best latency is only met at requested highest fps, rest can be ignored
-                Boolean targetFpsMatched = ((int) fps.totalFps == (int) prefs.fps);
-                if(minDecodeTime > decodeTimeMs && targetFpsMatched) {
-                    minDecodeTime = decodeTimeMs;
-                    minDecodeTimeFullLog = fullLog;
-                }
-            }
-            globalVideoStats.add(activeWindowVideoStats);
-            lastWindowVideoStats.copy(activeWindowVideoStats);
-            activeWindowVideoStats.clear();
-            activeWindowVideoStats.measurementStartTimestamp = SystemClock.uptimeMillis();
-        }
 
         boolean csdSubmittedForThisFrame = false;
 
@@ -1942,26 +1824,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             }
         }
 
-        if (frameHostProcessingLatency != 0) {
-            if (activeWindowVideoStats.minHostProcessingLatency != 0) {
-                activeWindowVideoStats.minHostProcessingLatency = (char) Math.min(activeWindowVideoStats.minHostProcessingLatency, frameHostProcessingLatency);
-            } else {
-                activeWindowVideoStats.minHostProcessingLatency = frameHostProcessingLatency;
-            }
-            activeWindowVideoStats.framesWithHostProcessingLatency += 1;
-        }
-        activeWindowVideoStats.maxHostProcessingLatency = (char) Math.max(activeWindowVideoStats.maxHostProcessingLatency, frameHostProcessingLatency);
-        activeWindowVideoStats.totalHostProcessingLatency += frameHostProcessingLatency;
-
-        activeWindowVideoStats.totalFramesReceived++;
-        activeWindowVideoStats.totalFrames++;
-
-        if (!FRAME_RENDER_TIME_ONLY) {
-            // Count time from first packet received to enqueue time as receive time
-            // We will count DU queue time as part of decoding, because it is directly
-            // caused by a slow decoder.
-            activeWindowVideoStats.totalTimeMs += enqueueTimeMs - receiveTimeMs;
-        }
+        // Recibido = primer paquete → fotograma completo entregado (moonlight-common-c, ms)
+        telemetry.onFrameReceived(decodeUnitLength, frameHostProcessingLatency, enqueueTimeMs - receiveTimeMs, arrivalNs);
 
         if (!fetchNextInputBuffer()) {
             return MoonBridge.DR_NEED_IDR;
@@ -2068,31 +1932,29 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return capabilities;
     }
 
+    /** Latencia media del cliente en ms: reensamblado (recepción → entrega) + decodificación. 0 = sin datos. */
     public int getAverageEndToEndLatency() {
-        if (globalVideoStats.totalFramesReceived == 0) {
-            return 0;
-        }
-        return (int)(globalVideoStats.totalTimeMs / globalVideoStats.totalFramesReceived);
+        StreamTelemetry.Snapshot s = telemetry.sessionSnapshot();
+        if (Double.isNaN(s.decodeMean)) return 0;
+        return (int) Math.round((Double.isNaN(s.reassemblyMean) ? 0 : s.reassemblyMean) + s.decodeMean);
     }
 
+    /** Decodificación media de la sesión en ms. 0 = sin datos. */
     public int getAverageDecoderLatency() {
-        if (globalVideoStats.totalFramesReceived == 0) {
-            return 0;
-        }
-        return (int)(globalVideoStats.decoderTimeMs / globalVideoStats.totalFramesReceived);
+        double mean = telemetry.sessionSnapshot().decodeMean;
+        return Double.isNaN(mean) ? 0 : (int) Math.round(mean);
     }
 
     public Boolean performanceWasTracked() {
-        return minDecodeTime < Float.MAX_VALUE;
+        return telemetryMonitor != null && telemetryMonitor.hasBestWindow();
     }
 
-    @SuppressLint("DefaultLocale")
     public String getMinDecoderLatency() {
-        return String.format("%1$.2f", minDecodeTime);
+        return telemetryMonitor.bestDecodeMs();
     }
 
     public String getMinDecoderLatencyFullLog() {
-        return minDecodeTimeFullLog;
+        return telemetryMonitor.bestWindowText();
     }
 
     static class DecoderHungException extends RuntimeException {
@@ -2214,9 +2076,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             str += "Bitrate: "+renderer.prefs.bitrate+" Kbps"+DELIMITER;
             str += "CSD stats: "+renderer.numVpsIn+", "+renderer.numSpsIn+", "+renderer.numPpsIn+DELIMITER;
             str += "Frames in-out: "+renderer.numFramesIn+", "+renderer.numFramesOut+DELIMITER;
-            str += "Total frames received: "+renderer.globalVideoStats.totalFramesReceived+DELIMITER;
-            str += "Total frames rendered: "+renderer.globalVideoStats.totalFramesRendered+DELIMITER;
-            str += "Frame losses: "+renderer.globalVideoStats.framesLost+" in "+renderer.globalVideoStats.frameLossEvents+" loss events"+DELIMITER;
+            StreamTelemetry.Snapshot session = renderer.telemetry.sessionSnapshot();
+            str += "Total frames received: "+session.received+DELIMITER;
+            str += "Total frames rendered: "+session.rendered+DELIMITER;
+            str += "Frame losses: "+session.lost+" in "+session.lossEvents+" loss events"+DELIMITER;
             str += "Average end-to-end client latency: "+renderer.getAverageEndToEndLatency()+"ms"+DELIMITER;
             str += "Average hardware decoder latency: "+renderer.getAverageDecoderLatency()+"ms"+DELIMITER;
             str += "Frame pacing mode: "+renderer.prefs.framePacing+DELIMITER;

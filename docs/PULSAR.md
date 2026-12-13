@@ -70,11 +70,11 @@ Núcleo nativo: fork propio de `moonlight-common-c` = upstream + los 2 commits d
 | 1 | `framePacing` forzado a BALANCED: se ignora el ajuste del usuario | `Game.java` (bloque "latency profile selection") |
 | 2 | Drenado *latest‑only* activo por defecto: compite con el Choreographer; pérdida autosostenida de frames tras un hipo | `MediaCodecDecoderRenderer.java` (`LATEST_ONLY_LOW_LATENCY`) |
 | 3 | Watchdog C2 fuera del bucle: nunca actúa; `flush()` inútil al cerrar | `MediaCodecDecoderRenderer.java` (`WATCHDOG_C2_SLEEP`) |
-| 4 | `enqueueNsByPtsUs` usado desde dos hilos sin sincronización; claves en ms | `MediaCodecDecoderRenderer.java` |
+| 4 | ~~`enqueueNsByPtsUs` usado desde dos hilos sin sincronización; claves en ms~~ **Resuelto en la Fase 5** | `MediaCodecDecoderRenderer.java` |
 | 5 | Lectura por reflexión de `forceTightThresholds`, que nadie usa | `Game.java` |
 | 6 | Bucle de configuración del decoder sin límite (bloques NVIDIA/MTK) | `MediaCodecHelper.setDecoderLowLatencyOptions` |
 | 7 | Frecuencia de pantalla leída una sola vez | `MediaCodecDecoderRenderer.startRendererThread` |
-| 8 | Overlay: "pérdida de paquetes" muestra pérdida de frames; tiempos en ms enteros; formateo en el hilo de decodificación | `MediaCodecDecoderRenderer.submitDecodeUnit` |
+| 8 | ~~Overlay: "pérdida de paquetes" muestra pérdida de frames; tiempos en ms enteros; formateo en el hilo de decodificación~~ **Resuelto en la Fase 5** | `MediaCodecDecoderRenderer.submitDecodeUnit` |
 
 ## 6. Ports planificados
 
@@ -82,12 +82,12 @@ Núcleo nativo: fork propio de `moonlight-common-c` = upstream + los 2 commits d
 |---|---|---|
 | P0 | Corregir defectos 1, 2, 3, 5, 7 | Super Artemis `f2e8ebff` (parcial) |
 | P0 | Acotar bucle del decoder (defecto 6) | Super Artemis `f2e8ebff` |
-| P0 | Medición de decodificación thread‑safe y sub‑ms (defecto 4) | Perigee `DecodeLatencyTracker` |
+| ~~P0~~ | ~~Medición de decodificación thread‑safe y sub‑ms (defecto 4)~~ Hecho en la Fase 5 con implementación propia | idea: Perigee `DecodeLatencyTracker` |
 | P1 | Actualizar moonlight-common-c a upstream + commits Apollo | moonlight-stream/moonlight-common-c |
 | P1 | ADPF (`PerformanceHintManager`) | Perigee `AdpfHintSession` |
 | P1 | Seguimiento de frecuencia con `DisplayListener` | Perigee `DisplayRateTracker` |
 | P1 | Reaplicar `KEY_LOW_LATENCY` tras `start()` | Super Artemis `d5cb32f4` |
-| P1 | Overlay fuera del hilo de decodificación; sin asignaciones por frame | Perigee `7bd7dd70`, `0a0982d8` |
+| P1 | Overlay fuera del hilo de decodificación (**hecho en la Fase 5**, propio); sin asignaciones por frame en el bucle de render (pendiente, Fase 6) | Perigee `7bd7dd70`, `0a0982d8` |
 | P1 | `setProducerThrottlingEnabled(false)` en Android 17+ | Moonlight `6d4c64a5` |
 | P1 | Arreglos de trackpad, pantalla completa y Alt derecho (Mac) | Artemis `102ad01b`, `16d21834`, `6a027ce9`, `c888f735`, `278a4020` |
 | P2 | MediaCodec asíncrono (con flag), cola Balanced 1 frame, copia JNI única, flags nativos | Perigee / propio — solo con A/B |
@@ -198,6 +198,67 @@ el audio ni los controles.
 2. **Español forzado.** `ArtemisApplication` llama a `AppCompatDelegate.setApplicationLocales("es")`: en API 33+ lo guarda
    el sistema como idioma de la app; en API 26–32 AppCompat lo aplica a cada `AppCompatActivity` (todas las de la app).
    Así también salen en español los textos del sistema y de AndroidX en teléfonos configurados en otro idioma.
+
+### Fase 5 — Telemetría
+
+Objetivo: medir antes de optimizar. **No cambia el comportamiento de la transmisión** (ritmo de fotogramas, colas,
+drenado *latest‑only* y umbrales siguen igual); solo se añade medición.
+
+**Piezas** (paquete `com.limelight.pulsar.telemetry`, sin dependencias nuevas)
+- `StreamTelemetry`: colector de la sesión. Lo alimentan el hilo de red, el de renderizado, el Choreographer y los avisos
+  de MediaCodec. Un único monitor, sin asignaciones al registrar; todo se acumula a la vez en la ventana de 1 s y en la
+  sesión (base de los informes de sesión de la Fase 7). Anillo de 64 entradas PTS → instante de entrada/salida del
+  decodificador (idea del `DecodeLatencyTracker` de Perigee, IlFlacco; implementación propia).
+- `Histogram`: cubos fijos de 0,1 ms (0–100 ms + desbordamiento) para p50/p95/p99; media y máximo exactos.
+- `TelemetryMonitor`: hilo propio a 1 Hz con prioridad baja. Cierra la ventana, muestrea el sistema, formatea el panel y
+  recibe los avisos de presentación. El hilo de decodificación ya no formatea texto.
+- `MediaCodecDecoderRenderer`: toda liberación de búfer de salida pasa por `renderOutput`/`dropOutput`/`releaseWithPolicy`,
+  que cuentan. Se eliminan `VideoStats`, `TrafficStatsHelper`, el mapa `enqueueNsByPtsUs` (defecto 4) y el código muerto
+  `USE_FRAME_RENDER_TIME`. El aviso al terminar, el registro de rendimiento y el texto de diagnóstico de fallos leen del colector.
+
+**Métricas del panel** (sin marca = medido · ≈ = estimado · — = no disponible)
+
+| Métrica | Tipo | Definición / fuente |
+|---|---|---|
+| FPS recibidos | medido | fotogramas completos entregados por moonlight-common-c (`submitDecodeUnit`) |
+| FPS decodificados | medido | búferes de salida obtenidos de MediaCodec |
+| FPS presentados | medido¹ | avisos `OnFrameRenderedListener` (fotograma en la superficie). Sin avisos: ≈ búferes liberados para mostrarse |
+| Perdidos (red) | medido | huecos en la numeración de fotogramas |
+| Descartados | medido | `releaseOutputBuffer(…, false)`: ritmo de fotogramas, cola o drenado |
+| Repetidos | estimado¹ | huecos entre presentaciones > 1,5 × max(periodo del stream, periodo de pantalla) |
+| RTT y variación | medido (ENet) | canal de control. **No es latencia de entrada a pantalla** (el panel lo indica) |
+| Llegada ± | medido | desviación típica del intervalo entre fotogramas completos |
+| Bitrate de vídeo | medido | bytes de los fotogramas recibidos / tiempo |
+| Pérdida de paquetes | no disponible | moonlight-common-c no la expone (ver pendientes) |
+| Procesamiento en el host | medido por Apollo | campo de cada fotograma, 0,1 ms |
+| Decodificación p50/p95/p99 | medido | `queueInputBuffer` → búfer de salida disponible, resolución 0,1 ms |
+| Presentación p50/p95 | medido¹ | búfer de salida disponible → aviso de presentación |
+| Estado del decodificador | medido | nombre, recuperaciones del códec en la ventana, fotogramas en cola de common-c |
+| Frecuencia de pantalla | medido | `Display.getRefreshRate()` cada segundo |
+| CPU | medido | `Process.getElapsedCpuTime()` / (tiempo × núcleos): solo este proceso |
+| Estado térmico | medido (API 29+) | `PowerManager.getCurrentThermalStatus()` |
+| Temperatura | medido | batería (`ACTION_BATTERY_CHANGED`). La de CPU/SoC no es accesible para apps |
+
+¹ Los avisos de presentación solo se activan con el panel o el registro de rendimiento encendidos, para no tocar la ruta
+por defecto. Android puede agruparlos o retrasarlos, pero la marca de tiempo es la del sistema. Hay que contrastarlos con
+`dumpsys SurfaceFlinger --latency` en el dispositivo de referencia (Fase 8).
+
+**Otros cambios**
+- Modo compacto: RTT · decodificación p50 · FPS presentados · perdidos · bitrate. El "ancho de banda" de `TrafficStats`
+  (todo el tráfico de la app) se sustituye por el bitrate de vídeo medido.
+- Panel completo con fuente monoespaciada y fondo más opaco (`activity_game.xml`).
+- Registro de rendimiento: la mejor ventana se elige con `round(FPS recibidos) ≥ FPS pedidos`. Antes, `(int) 119,8 == 120`
+  casi nunca se cumplía a 120 FPS. El valor se guarda con punto decimal: con el idioma español, `"2,10"` se comparaba
+  como 210 en `PerformanceDataTracker`.
+- La decodificación media del aviso al terminar es ahora una media real. Antes dividía entre todos los fotogramas
+  recibidos, también los que no tenían muestra, así que salía más baja de lo real.
+
+**Verificación**
+- `assembleDebug` correcto; tests unitarios **54/54**. Nuevos: `StreamTelemetryTest` (histograma, colector y formato con
+  sus marcas) y `PerformanceDataTrackerTest`.
+- Coste del colector: 20–40 ns por fotograma (5 registros + cierre de ventana), microbenchmark en la JVM de escritorio
+  (JDK 21), un solo hilo. No es una medida en el teléfono; queda pendiente medirlo en ART en la Fase 6.
+- **Sin validar en dispositivo**: no había teléfono conectado. Pendiente comprobarlo con el S24 Ultra.
 
 ## 9. Problemas conocidos
 

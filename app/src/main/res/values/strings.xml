@@ -119,14 +119,34 @@
     <string name="delete_pc_msg">¿Seguro que quieres eliminar este PC?</string>
     <string name="slow_connection_msg">Conexión lenta con el PC\nBaja la tasa de bits</string>
     <string name="poor_connection_msg">Conexión deficiente con el PC</string>
-    <string name="perf_overlay_streamdetails">Vídeo: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Decodificador: %1$s</string>
-    <string name="perf_overlay_incomingfps">Fotogramas recibidos de la red: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Fotogramas renderizados: %1$.2f FPS</string>
-    <string name="perf_overlay_hostprocessinglatency">Latencia de procesamiento en el PC mín/máx/media: %1$.1f/%2$.1f/%3$.1f ms</string>
-    <string name="perf_overlay_netdrops">Fotogramas perdidos por la red: %1$.2f%%</string>
-    <string name="perf_overlay_netlatency">Latencia media de red: %1$d ms (variación: %2$d ms)</string>
-    <string name="perf_overlay_dectime">Tiempo medio de decodificación: %1$.2f ms</string>
+    <!-- Panel de diagnóstico (PULSAR telemetría). Sin marca = medido; ≈ = estimado; — = no disponible -->
+    <string name="tel_line_stream">%1$s · %2$s · %3$d FPS · pantalla %4$s</string>
+    <string name="tel_line_fps">FPS: recibidos %1$s · decodificados %2$s · presentados %3$s</string>
+    <string name="tel_line_frames">Fotogramas: perdidos (red) %1$s · descartados %2$s · repetidos %3$s</string>
+    <string name="tel_line_net">Red: RTT %1$s · variación RTT %2$s · llegada ±%3$s</string>
+    <string name="tel_line_video">Vídeo: %1$s · pérdida de paquetes %2$s</string>
+    <string name="tel_line_host">Host: procesamiento %1$s (máx. %2$s)</string>
+    <string name="tel_line_decode">Decodificación: p50 %1$s · p95 %2$s · p99 %3$s</string>
+    <string name="tel_line_present">Presentación: p50 %1$s · p95 %2$s</string>
+    <string name="tel_line_decoder">Decodificador: %1$s · %2$s · en cola %3$s</string>
+    <string name="tel_line_system">Sistema: CPU %1$s · térmico %2$s · batería %3$s</string>
+    <string name="tel_legend">≈ estimado · — no disponible · el RTT no es la latencia total</string>
+    <string name="tel_compact">RTT %1$s · dec. %2$s · %3$s FPS · perdidos %4$s · %5$s</string>
+    <string name="tel_cpu">%1$s de %2$d núcleos</string>
+    <string name="tel_decoder_ok">OK</string>
+    <plurals name="tel_decoder_recovered">
+        <item quantity="one">recuperado %d vez</item>
+        <item quantity="other">recuperado %d veces</item>
+    </plurals>
+    <string-array name="tel_thermal_states">
+        <item>normal</item>
+        <item>ligero</item>
+        <item>moderado</item>
+        <item>severo</item>
+        <item>crítico</item>
+        <item>emergencia</item>
+        <item>apagado</item>
+    </string-array>
 
     <!-- Registros de rendimiento (solo locales) -->
     <string name="perf_log_header">PULSAR: registros de rendimiento (mejor sesión de cada configuración)</string>
@@ -284,7 +304,7 @@
     <string name="title_prevent_packet_loss">Evitar pérdida de paquetes</string>
     <string name="summary_prevent_packet_loss">Pruébalo si tu dispositivo pierde paquetes sin motivo aparente.</string>
     <string name="title_enable_perf_overlay">Estadísticas de rendimiento en pantalla</string>
-    <string name="summary_enable_perf_overlay">Muestra en tiempo real el rendimiento de la transmisión</string>
+    <string name="summary_enable_perf_overlay">Panel de diagnóstico en tiempo real. Sin marca = medido, ≈ = estimado, — = no disponible.</string>
     <string name="title_enable_post_stream_toast">Aviso de latencia al terminar</string>
     <string name="summary_enable_post_stream_toast">Muestra un resumen de latencia cuando termina la transmisión</string>
 
@@ -372,11 +392,6 @@
     <string name="analogscroll_right">Stick derecho</string>
     <string name="analogscroll_left">Stick izquierdo</string>
 
-    <string name="perf_overlay_lite_net">%1$dms</string>
-    <string name="perf_overlay_lite_dectime">%1$.2fms</string>
-    <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
-    <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="perf_overlay_lite_decoder">Decodificador: %1$s</string>
     <string name="title_import_keyboard_layout">Importar disposición de teclado</string>
     <string name="title_export_keyboard_layout">Exportar disposición de teclado</string>
     <string name="summary_import_keyboard_layout">Sustituye la disposición actual.</string>
@@ -397,7 +412,7 @@
     <string name="title_checkbox_onscreen_style_official">Diseño clásico del mando virtual</string>
     <string name="summary_checkbox_onscreen_style_official">Usa el estilo antiguo de los botones del mando virtual.\nLos botones pueden ser cuadrados si activas «Botones cuadrados» más abajo.</string>
     <string name="title_checkbox_enable_perf_overlay_lite">Modo compacto</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">Información de rendimiento simplificada: ancho de banda / latencia / decodificación / pérdida de paquetes / FPS</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">Una sola línea: RTT, decodificación, FPS presentados, fotogramas perdidos y bitrate</string>
     <string name="title_checkbox_enable_perf_logging">Guardar registros de rendimiento</string>
     <string name="summary_checkbox_enable_perf_logging">Guarda datos de rendimiento por configuración (solo en el dispositivo)</string>
     <string name="title_checkbox_enable_perf_overlay_lite_dialog">Tocar el modo compacto abre opciones rápidas</string>
@@ -494,9 +509,6 @@
     <string name="title_hide_clipboard_content">Ocultar contenido del portapapeles</string>
     <string name="summary_hide_clipboard_content">Marca el portapapeles remoto como información sensible</string>
     <string name="title_settings_misc">Otros</string>
-    <string name="perf_overlay_lite_bandwidth">Ancho de banda</string>
-    <string name="perf_overlay_lite_network_decoding_delay">Latencia de red/decodificación</string>
-    <string name="perf_overlay_lite_packet_loss">Pérdida de paquetes</string>
     <string name="wrong_import_format">Formato de importación incorrecto, revisa el archivo</string>
     <string name="title_checkbox_gamepad_enable_battery_report">Informar de la batería del mando</string>
     <string name="summary_checkbox_gamepad_enable_battery_report">Envía el estado de batería del mando cuando es posible.\nDesactívalo si notas tirones ocasionales con pantalla táctil, panel táctil, lápiz o ratón.</string>
