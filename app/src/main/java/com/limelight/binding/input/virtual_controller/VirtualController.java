@@ -11,7 +11,6 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.DisplayMetrics;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -77,11 +76,7 @@ public class VirtualController {
         this.handler = new Handler(Looper.getMainLooper());
 
         this.vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            defaultVibrationEffect = VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE);
-        } else {
-            defaultVibrationEffect = null;
-        }
+        defaultVibrationEffect = VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE);
 
         buttonConfigure = new Button(context);
         buttonConfigure.setAlpha(0.25f);

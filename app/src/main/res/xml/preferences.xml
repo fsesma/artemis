@@ -171,13 +171,6 @@
             android:title="@string/title_enable_hdr"
             app:iconSpaceReserved="false" />
 
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_enable_fullexdisplay"
-            android:summary="@string/summary_fullexdisplay_mode"
-            android:title="@string/title_fullexdisplay_mode"
-            app:iconSpaceReserved="false" />
-
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -883,12 +876,6 @@
             android:title="@string/title_share_performance_logs_button"
             android:dependency="checkbox_enable_perf_logging"
             app:iconSpaceReserved="false" />
-        <com.limelight.preferences.WebLauncherPreference
-            url="https://github.com/ClassicOldSong/moonlight-android/wiki/Performance-Statistics-Collection"
-            android:key="option_view_shared_pref_logs"
-            android:summary="@string/summary_performance_link"
-            android:title="@string/title_performance_link"
-            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -936,15 +923,6 @@
         app:initialExpandedChildrenCount="1"
         app:iconSpaceReserved="false">
 
-        <com.limelight.preferences.LanguagePreference
-            android:defaultValue="default"
-            android:entries="@array/language_names"
-            android:entryValues="@array/language_values"
-            android:icon="@drawable/ic_language"
-            android:key="list_languages"
-            android:summary="@string/summary_language_list"
-            android:title="@string/title_language_list" />
-
         <Preference
             android:key="import_special_button_file"
             android:summary="@string/summary_import_special_button"
@@ -952,7 +930,7 @@
             app:iconSpaceReserved="false" />
 
         <com.limelight.preferences.WebLauncherPreference
-            url="https://github.com/ClassicOldSong/moonlight-android/wiki/Custom-Special-Keys"
+            url="https://github.com/XCarlosEduardoX/PULSAR/blob/HEAD/docs/AYUDA.md#teclas-personalizadas"
             android:key="option_help_custom_keys"
             android:summary="@string/summary_special_key_help"
             android:title="@string/title_special_key_help"
@@ -965,7 +943,7 @@
             app:iconSpaceReserved="false" />
 
         <com.limelight.preferences.WebLauncherPreference
-            url="https://github.com/ClassicOldSong/moonlight-android/releases"
+            url="https://github.com/XCarlosEduardoX/PULSAR/releases"
             android:key="option_software_release"
             android:summary="@string/summary_software_update"
             android:title="@string/title_software_update"

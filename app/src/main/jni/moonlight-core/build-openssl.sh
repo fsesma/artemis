@@ -14,14 +14,4 @@ cp lib*.a $OUTPUT_DIR/armeabi-v7a/
 make clean
 make build_libs -j`nproc`
 cp lib*.a $OUTPUT_DIR/arm64-v8a/
-
-./Configure android-x86 $BASE_ARGS -D__ANDROID_API__=16
-make clean
-make build_libs -j`nproc`
-cp lib*.a $OUTPUT_DIR/x86/
-
-./Configure android-x86_64 $BASE_ARGS -D__ANDROID_API__=21
-make clean
-make build_libs -j`nproc`
-cp lib*.a $OUTPUT_DIR/x86_64/
 cp -R include/ $OUTPUT_DIR/include

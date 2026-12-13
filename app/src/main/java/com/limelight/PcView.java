@@ -38,12 +38,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.res.Configuration;
-import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.ContextMenu;
@@ -133,7 +131,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
     private final static int VIEW_DETAILS_ID = 8;
     private final static int FULL_APP_LIST_ID = 9;
     private final static int TEST_NETWORK_ID = 10;
-    private final static int GAMESTREAM_EOL_ID = 11;
     private final static int OPEN_MANAGEMENT_PAGE_ID = 20;
     private final static int PAIR_ID_OTP = 21;
 
@@ -271,8 +268,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         completeOnCreateCalled = true;
 
         shortcutHelper = new ShortcutHelper(this);
-
-        UiHelper.setLocale(this);
 
         // Bind to the computer manager service
         bindService(new Intent(PcView.this, ComputerManagerService.class), serviceConnection,
@@ -428,14 +423,11 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         if (computer.details.state == ComputerDetails.State.OFFLINE ||
             computer.details.state == ComputerDetails.State.UNKNOWN) {
             menu.add(Menu.NONE, WOL_ID, 1, getResources().getString(R.string.pcview_menu_send_wol));
-            menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 2, getResources().getString(R.string.pcview_menu_eol));
         }
         else if (computer.details.pairState != PairState.PAIRED) {
             menu.add(Menu.NONE, PAIR_ID_OTP, 1, getResources().getString(R.string.pcview_menu_pair_pc_otp));
             menu.add(Menu.NONE, PAIR_ID, 2, getResources().getString(R.string.pcview_menu_pair_pc));
-            if (computer.details.nvidiaServer) {
-                menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 3, getResources().getString(R.string.pcview_menu_eol));
-            } else {
+            if (!computer.details.nvidiaServer) {
                 menu.add(Menu.NONE, OPEN_MANAGEMENT_PAGE_ID, 3, getResources().getString(R.string.pcview_menu_open_management_page));
             }
         }
@@ -445,9 +437,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                 menu.add(Menu.NONE, QUIT_ID, 2, getResources().getString(R.string.applist_menu_quit));
             }
 
-            if (computer.details.nvidiaServer) {
-                menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 3, getResources().getString(R.string.pcview_menu_eol));
-            } else {
+            if (!computer.details.nvidiaServer) {
                 menu.add(Menu.NONE, OPEN_MANAGEMENT_PAGE_ID, 3, getResources().getString(R.string.pcview_menu_open_management_page));
             }
 
@@ -569,7 +559,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
                         if (toastSuccess) {
                             // Open the app list after a successful pairing attempt
-                            doAppList(computer, true, false);
+                            doAppList(computer, false);
                         }
                         else {
                             // Start polling again if we're still in the foreground
@@ -711,7 +701,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         }).start();
     }
 
-    private void doAppList(ComputerDetails computer, boolean newlyPaired, boolean showHiddenGames) {
+    private void doAppList(ComputerDetails computer, boolean showHiddenGames) {
         if (computer.state == ComputerDetails.State.OFFLINE) {
             Toast.makeText(PcView.this, getResources().getString(R.string.error_pc_offline), Toast.LENGTH_SHORT).show();
             return;
@@ -724,7 +714,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         Intent i = new Intent(this, AppView.class);
         i.putExtra(AppView.NAME_EXTRA, computer.name);
         i.putExtra(AppView.UUID_EXTRA, computer.uuid);
-        i.putExtra(AppView.NEW_PAIR_EXTRA, newlyPaired);
         i.putExtra(AppView.SHOW_HIDDEN_APPS_EXTRA, showHiddenGames);
         startActivity(i);
     }
@@ -768,7 +757,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                 return true;
 
             case FULL_APP_LIST_ID:
-                doAppList(computer.details, false, true);
+                doAppList(computer.details, true);
                 return true;
 
             case RESUME_ID:
@@ -802,10 +791,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
             case TEST_NETWORK_ID:
                 ServerHelper.doNetworkTest(PcView.this);
-                return true;
-
-            case GAMESTREAM_EOL_ID:
-                HelpLauncher.launchGameStreamEolFaq(PcView.this);
                 return true;
 
             case OPEN_MANAGEMENT_PAGE_ID:
@@ -903,7 +888,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                     // Pair an unpaired machine by default
                     doPair(computer.details, null, null);
                 } else {
-                    doAppList(computer.details, false, false);
+                    doAppList(computer.details, false);
                 }
             }
         });

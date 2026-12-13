@@ -6,6 +6,8 @@ package com.limelight.binding.input.virtual_controller.keyboard;
 
 import android.app.AlertDialog;
 import android.content.Context;
+
+import com.limelight.R;
 import android.content.DialogInterface;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -242,17 +244,17 @@ public abstract class keyBoardVirtualControllerElement extends View {
     protected void showConfigurationDialog() {
         AlertDialog.Builder alertBuilder = new AlertDialog.Builder(getContext());
 
-        alertBuilder.setTitle("Configuration");
+        alertBuilder.setTitle(R.string.osc_config_title);
 
         CharSequence functions[] = new CharSequence[]{
-                "Move",
-                "Resize",
+                getContext().getString(R.string.osc_config_move),
+                getContext().getString(R.string.osc_config_resize),
             /*election
             "Set n
             Disable color sormal color",
             "Set pressed color",
             */
-                "Cancel"
+                getContext().getString(R.string.cancel)
         };
 
         alertBuilder.setItems(functions, new DialogInterface.OnClickListener() {

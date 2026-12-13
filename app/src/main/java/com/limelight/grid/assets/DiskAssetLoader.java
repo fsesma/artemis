@@ -97,7 +97,7 @@ public class DiskAssetLoader {
                 options.inPreferredConfig = Bitmap.Config.RGB_565;
                 options.inDither = true;
             }
-            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            else {
                 options.inPreferredConfig = Bitmap.Config.HARDWARE;
             }
 

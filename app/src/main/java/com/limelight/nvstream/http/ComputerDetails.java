@@ -217,23 +217,24 @@ public class ComputerDetails {
 //                " - Download Files: " + ((permission & 0x00080000) != 0) + "\n" +
                 " - Server Command: " + ((permission & 0x00100000) != 0) + "\n" +
                 "\n" +
-                " - List Apps: " + ((permission & 0x01000000) != 0) + "\n" +
-                " - View Streams: " + ((permission & (0x02000000 | 0x01000000)) != 0) + "\n" +
-                " - Launch Apps: " + ((permission & (0x04000000 | 0x02000000 | 0x01000000)) != 0) + "\n";
+                " - Listar aplicaciones: " + ((permission & 0x01000000) != 0) + "\n" +
+                " - Ver transmisiones: " + ((permission & (0x02000000 | 0x01000000)) != 0) + "\n" +
+                " - Abrir aplicaciones: " + ((permission & (0x04000000 | 0x02000000 | 0x01000000)) != 0) + "\n";
 
-        return "Name: " + name + "\n" +
-                "State: " + state + "\n" +
-                "Active Address: " + activeAddress + "\n" +
+        // PULSAR: capa nvstream sin acceso a recursos; texto visible traducido aquí.
+        return "Nombre: " + name + "\n" +
+                "Estado: " + state + "\n" +
+                "Dirección activa: " + activeAddress + "\n" +
                 "UUID: " + uuid + "\n" +
-                "\nPermissions: " + permissionsStr + "\n" +
-                "Local Address: " + localAddress + "\n" +
-                "Remote Address: " + remoteAddress + "\n" +
-                "IPv6 Address: " + ipv6Address + "\n" +
-                "Manual Address: " + manualAddress + "\n" +
-                "MAC Address: " + macAddress + "\n" +
-                "Pair State: " + pairState + "\n" +
-                "Running Game ID: " + runningGameId + "\n" +
-                "Running Game UUID: " + runningGameUUID + "\n" +
-                "HTTPS Port: " + httpsPort + "\n";
+                "\nPermisos: " + permissionsStr + "\n" +
+                "Dirección local: " + localAddress + "\n" +
+                "Dirección remota: " + remoteAddress + "\n" +
+                "Dirección IPv6: " + ipv6Address + "\n" +
+                "Dirección manual: " + manualAddress + "\n" +
+                "Dirección MAC: " + macAddress + "\n" +
+                "Emparejamiento: " + pairState + "\n" +
+                "ID del juego en curso: " + runningGameId + "\n" +
+                "UUID del juego en curso: " + runningGameUUID + "\n" +
+                "Puerto HTTPS: " + httpsPort + "\n";
     }
 }

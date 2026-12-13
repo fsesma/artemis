@@ -23,6 +23,7 @@ public class HostHttpResponseException extends IOException {
     
     @Override
     public String getMessage() {
-        return "Host PC returned error: "+errorMsg+" (Error code: "+errorCode+")";
+        // PULSAR: capa nvstream sin acceso a recursos; texto visible traducido aquí.
+        return "El PC devolvió un error: "+errorMsg+" (código de error: "+errorCode+")";
     }
 }

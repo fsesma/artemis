@@ -91,10 +91,11 @@ public class NvApp {
     @Override
     public String toString() {
         StringBuilder str = new StringBuilder();
-        str.append("Name: ").append(appName).append("\n");
+        // PULSAR: capa nvstream sin acceso a recursos; texto visible traducido aquí.
+        str.append("Nombre: ").append(appName).append("\n");
         str.append("UUID: ").append(appUUID).append("\n");
         str.append("ID: ").append(appId).append("\n");
-        str.append("HDR Supported: ").append(hdrSupported ? "Yes" : "Unknown").append("\n");
+        str.append("HDR: ").append(hdrSupported ? "Sí" : "Desconocido").append("\n");
         return str.toString();
     }
 }

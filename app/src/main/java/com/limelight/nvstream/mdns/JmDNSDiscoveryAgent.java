@@ -144,7 +144,7 @@ public class JmDNSDiscoveryAgent extends MdnsDiscoveryAgent implements ServiceLi
 
         // Create the multicast lock required to receive mDNS traffic
         WifiManager wifiMgr = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
-        multicastLock = wifiMgr.createMulticastLock("Limelight mDNS");
+        multicastLock = wifiMgr.createMulticastLock("PULSAR mDNS");
         multicastLock.setReferenceCounted(false);
     }
 

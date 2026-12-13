@@ -161,7 +161,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="112"
-            android:text="Del"
+            android:text="@string/kbd_del"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -308,7 +308,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="67"
-            android:text="Back"
+            android:text="@string/kbd_backspace"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -472,7 +472,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="115"
-            android:text="Caps"
+            android:text="@string/kbd_caps"
             android:textSize="12sp" />
 
         <TextView
@@ -592,7 +592,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="66"
-            android:text="Enter"
+            android:text="@string/kbd_enter"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -609,7 +609,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="59"
-            android:text="Shift"
+            android:text="@string/kbd_shift"
             android:textSize="12sp" />
 
         <TextView
@@ -808,7 +808,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="122"
-            android:text="Home"
+            android:text="@string/kbd_home"
             android:textSize="10sp" />
 
         <TextView
@@ -818,7 +818,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="123"
-            android:text="End"
+            android:text="@string/kbd_end"
             android:textSize="10sp" />
 
         <TextView
@@ -828,7 +828,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="92"
-            android:text="PgUp"
+            android:text="@string/kbd_pgup"
             android:textSize="10sp" />
 
         <TextView
@@ -838,7 +838,7 @@
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
             android:tag="93"
-            android:text="PgDn"
+            android:text="@string/kbd_pgdn"
             android:textSize="10sp" />
 
 

@@ -1,9 +1,6 @@
 # Don't obfuscate code
 -dontobfuscate
 
-# Our code
--keep class com.limelight.binding.input.evdev.* {*;}
-
 # KeyMapper - keep all VK_* fields for reflection
 -keep class com.limelight.utils.KeyMapper {*;}
 
@@ -38,7 +35,3 @@
 # jMDNS
 -dontwarn javax.jmdns.impl.DNSCache
 -dontwarn org.slf4j.**
-
-# MPAndroidChart
--keep class com.github.mikephil.charting.** { *; }
--dontwarn com.github.mikephil.charting.**
