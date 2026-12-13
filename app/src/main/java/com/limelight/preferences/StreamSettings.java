@@ -1078,20 +1078,5 @@ public class StreamSettings extends AppCompatActivity {
             }
             return file1;
         }
-
-        //获取所有设置项配置文件
-        private File getAllJsonData(File file){
-            SharedPreferences pref = getPrefs();
-            Map<String,?> map = pref.getAll();
-            //获取适配电脑的数据库信息
-//            List<ComputerDetails> map= new ComputerDatabaseManager(context).getAllComputers();
-            File file1= new File(file,"allJSON.json");
-            String jsonStr=new Gson().toJson(map);
-            if(!FileUriUtils.writerFileString(file1,jsonStr)){
-                return null;
-            }
-            return file1;
-        }
     }
 }
-

@@ -430,6 +430,35 @@ Límites honestos:
   (agregación, anomalías, almacén, pausas, perfiles y la pantalla de Ajustes real). En el S24, el APK release
   instalado arranca la pantalla principal sin fallos; los Ajustes no se pueden abrir por adb (actividad no exportada).
 
+### Optimización adicional y limpieza (2026‑12‑13)
+
+**Optimizaciones (sin medir: desactivadas o detrás de una opción)**
+- **"Mantener la frecuencia alta de la pantalla (experimental)"**, desactivada por defecto.
+  - La causa: el renderer de Artemis vota los FPS del stream con `setFrameRate` al configurar el decodificador. Ese
+    voto llega después del de `Game.surfaceChanged()`, que con la lógica de Moonlight pide la frecuencia más alta
+    compatible, salvo que se active "Permitir bajar la frecuencia".
+  - Como gana el último voto, con 60 FPS la pantalla bajaba a 60 Hz (se vio en la Fase 6).
+  - La opción omite el voto del renderer. El valor que se envía al servidor (`clientRefreshRateX100`) no cambia.
+- **Ultra baja latencia:** además de la clave de configuración, envía `PARAMETER_KEY_LOW_LATENCY` con
+  `setParameters` después de `start()` (Android 11+). Si el decodificador no lo admite, lo ignora.
+- **Descartado: ADPF.**
+  - El trabajo de CPU propio por fotograma es inferior a 1 ms; la decodificación es por hardware y ADPF no la
+    acelera.
+  - Si se informa de trabajo muy por debajo del objetivo, el sistema puede bajar la frecuencia de la CPU y alargar
+    ese trabajo.
+
+**Limpieza (sin cambio de comportamiento)**
+- `Game`: quitado el `SurfaceView.setFrameRate` por reflexión. El método no existe en los SDK 36 y 36.1, así que
+  siempre fallaba en silencio.
+- Quitados `ByteBufferDescriptor`, 5 métodos privados y 17 campos sin uso.
+- Quitado `StreamConfiguration.enableUltraLowLatency`: se asignaba pero nunca se leía. Ultra baja latencia nunca se
+  enviaba al servidor y sigue sin enviarse.
+- Quitadas 3 ramas para Android < 8 (minSdk 26).
+- Quitados 9 recursos sin uso. `UnusedResources` de lint queda en 0.
+- `lint.xml`: quitado un id desconocido. El texto con "%" se marca con `formatted="false"`.
+- La release ya pasa por R8 (`minifyEnabled`), que descartaba el código muerto, así que esta limpieza no cambia el
+  rendimiento. Es mantenimiento.
+
 ## 9. Problemas conocidos
 
 ### Entorno de compilación

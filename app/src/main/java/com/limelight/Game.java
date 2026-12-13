@@ -710,7 +710,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 .setVirtualDisplay(vDisplay)
                 .setResolutionScaleFactor(prefConfig.resolutionScaleFactor)
                 .setApp(app)
-                .setEnableUltraLowLatency(prefConfig.enableUltraLowLatency)
                 .setBitrate(isMetered ? prefConfig.meteredBitrate: prefConfig.bitrate)
                 .setEnableSops(prefConfig.enableSops)
                 .enableLocalAudioPlayback(prefConfig.playHostAudio)
@@ -808,35 +807,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 try { streamSurfaceView.setZOrderOnTop(false); } catch (Throwable ignored) {}
                 try { streamSurfaceView.setZOrderMediaOverlay(false); } catch (Throwable ignored) {}
 
-                // 2) setFrameRate via reflection (compat < 30)
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    float displayHz = 60f;
-                    try {
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                            displayHz = currentDisplay.getMode().getRefreshRate();
-                        } else {
-                            displayHz = currentDisplay.getRefreshRate();
-                        }
-                    } catch (Throwable ignored) {}
-
-                    float targetFps = (prefConfig != null && prefConfig.fps > 0) ? prefConfig.fps : displayHz;
-
-                    boolean isMTKDevice;
-                    try {
-                        String sum = (android.os.Build.MANUFACTURER + " " + android.os.Build.HARDWARE + " " + android.os.Build.BOARD)
-                                .toLowerCase(java.util.Locale.US);
-                        isMTKDevice = sum.contains("mtk") || sum.contains("mediatek");
-                    } catch (Throwable t) { isMTKDevice = false; }
-
-                    int compat = isMTKDevice
-                            ? Surface.FRAME_RATE_COMPATIBILITY_DEFAULT
-                            : Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE;
-
-                    try {
-                        java.lang.reflect.Method m = SurfaceView.class.getMethod("setFrameRate", float.class, int.class);
-                        m.invoke(streamSurfaceView, Math.min(targetFps, displayHz), compat);
-                    } catch (Throwable ignored) {}
-                }
+                // PULSAR: aquí había un SurfaceView.setFrameRate por reflexión; ese método no existe en el SDK, así
+                // que siempre fallaba en silencio. El voto de frecuencia real está en surfaceChanged().
             }
         } catch (Throwable ignored) {}
     }
@@ -2103,18 +2075,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (clipboardManager.hasPrimaryClip()) {
             ClipDescription clipDescription = clipboardManager.getPrimaryClipDescription();
             if (!force && clipDescription != null) {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                    PersistableBundle extras = clipDescription.getExtras();
-                    if (extras != null && extras.getBoolean(CLIPBOARD_IDENTIFIER)) {
-                        // We're getting the clipboard data we just set/read a while ago
-                        return null;
-                    }
-                } else {
-                    CharSequence clipLabel = clipDescription.getLabel();
-                    if (clipLabel != null && clipLabel.equals(CLIPBOARD_IDENTIFIER)) {
-                        // We're getting the clipboard data we set a while ago
-                        return null;
-                    }
+                PersistableBundle extras = clipDescription.getExtras();
+                if (extras != null && extras.getBoolean(CLIPBOARD_IDENTIFIER)) {
+                    // We're getting the clipboard data we just set/read a while ago
+                    return null;
                 }
             }
 

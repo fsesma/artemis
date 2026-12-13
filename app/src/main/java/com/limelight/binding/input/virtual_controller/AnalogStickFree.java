@@ -92,7 +92,6 @@ public class AnalogStickFree extends VirtualControllerElement {
     /**
      * configuration if the analog stick should be displayed as circle or square
      */
-    private boolean circle_stick = true; // TODO: implement square sick for simulations
 
     /**
      * outer radius, this size will be automatically updated on resize
@@ -139,8 +138,6 @@ public class AnalogStickFree extends VirtualControllerElement {
     private float touchY;
 
     private float touchMaxDistance = 120;
-    private float touchDeadZone = 20;
-    private float fDeadzoneSave = 0.01f;
 
     protected String strStickSide = "L";
 

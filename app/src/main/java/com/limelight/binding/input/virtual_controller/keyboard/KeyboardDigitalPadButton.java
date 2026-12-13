@@ -11,7 +11,6 @@ import java.util.List;
 
 public class KeyboardDigitalPadButton extends keyBoardVirtualControllerElement{
 
-    private String value;
 
     public final static int DIGITAL_PAD_DIRECTION_NO_DIRECTION = 0;
     int direction = DIGITAL_PAD_DIRECTION_NO_DIRECTION;

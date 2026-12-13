@@ -242,20 +242,13 @@ public class VirtualController {
 
         sendControllerInputContextInternal();
         if (frame_layout != null && PreferenceConfiguration.readPreferences(context).enableKeyboardVibrate) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                VibrationEffect effect;
-                if (vibrationDuration == 0) {
-                    effect = defaultVibrationEffect;
-                } else {
-                    effect = VibrationEffect.createOneShot(vibrationDuration, vibrationAmplitude);
-                }
-                vibrator.vibrate(effect);
+            VibrationEffect effect;
+            if (vibrationDuration == 0) {
+                effect = defaultVibrationEffect;
             } else {
-                if (vibrationDuration == 0) {
-                    vibrationDuration = 10;
-                }
-                vibrator.vibrate(vibrationDuration);
+                effect = VibrationEffect.createOneShot(vibrationDuration, vibrationAmplitude);
             }
+            vibrator.vibrate(effect);
         }
         // HACK: GFE sometimes discards gamepad packets when they are received
         // very shortly after another. This can be critical if an axis zeroing packet

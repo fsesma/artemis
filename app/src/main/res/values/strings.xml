@@ -197,7 +197,7 @@
     <string name="summary_seekbar_metered_bitrate">Una tasa alta consume más datos; una baja mejora la fluidez en redes de uso medido.\n0 = ¼ de la tasa de bits configurada arriba.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="title_resolution_scale_factor">Factor de escala de resolución</string>
-    <string name="summary_resolution_scale_factor">Multiplica la resolución de pantalla virtual que se pide al servidor. No afecta a la resolución de la transmisión.\nEj.: 120% convierte 2000x1000 en 2400x1200.\nUn factor mayor mejora la calidad de imagen en algunos juegos.\nRequiere Apollo.</string>
+    <string name="summary_resolution_scale_factor" formatted="false">Multiplica la resolución de pantalla virtual que se pide al servidor. No afecta a la resolución de la transmisión.\nEj.: 120% convierte 2000x1000 en 2400x1200.\nUn factor mayor mejora la calidad de imagen en algunos juegos.\nRequiere Apollo.</string>
     <string name="resolution_prefix_native">Nativa</string>
     <string name="resolution_prefix_native_fullscreen">Nativa a pantalla completa</string>
     <string name="resolution_prefix_native_landscape">(horizontal)</string>
@@ -708,6 +708,10 @@
     <string name="kbd_end">Fin</string>
     <string name="kbd_pgup">RePág</string>
     <string name="kbd_pgdn">AvPág</string>
+
+    <!-- PULSAR: optimizaciones experimentales (sin medir) -->
+    <string name="title_keep_display_refresh">Mantener la frecuencia alta de la pantalla (experimental)</string>
+    <string name="summary_keep_display_refresh">No pide bajar la pantalla a los FPS del stream (p. ej. 120 Hz con 60 FPS). Puede reducir la latencia de presentación y gasta más batería. Sin medir.</string>
 
     <!-- PULSAR Fase 7: perfiles de rendimiento -->
     <string name="title_performance_profile">Perfil de rendimiento</string>

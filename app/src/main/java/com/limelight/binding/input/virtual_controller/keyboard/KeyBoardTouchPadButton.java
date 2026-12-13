@@ -112,14 +112,6 @@ public class KeyBoardTouchPadButton extends keyBoardVirtualControllerElement {
         return false;
     }
 
-    private void checkMovementForAllButtons(float x, float y) {
-        for (keyBoardVirtualControllerElement element : virtualController.getElements()) {
-            if (element != this && element instanceof KeyBoardTouchPadButton) {
-                ((KeyBoardTouchPadButton) element).checkMovement(x, y, this);
-            }
-        }
-    }
-
     public KeyBoardTouchPadButton(KeyBoardController controller, String elementId, int layer, Context context) {
         super(controller, context, elementId);
         this.layer = layer;

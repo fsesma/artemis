@@ -58,7 +58,6 @@ public class KeyBoardController {
 
     public boolean shown = false;
 
-    private static final boolean _PRINT_DEBUG_INFORMATION = false;
 
     private final NvConnection conn;
     private final Context context;
@@ -305,12 +304,6 @@ public class KeyBoardController {
 
     public List<keyBoardVirtualControllerElement> getElements() {
         return elements;
-    }
-
-    private static final void _DBG(String text) {
-        if (_PRINT_DEBUG_INFORMATION) {
-            LimeLog.info("VirtualController: " + text);
-        }
     }
 
     public void refreshLayout() {

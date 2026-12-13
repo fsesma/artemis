@@ -545,7 +545,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         videoDecoder.configure(format, renderTarget, null, 0);
 
-        try { applySurfaceFrameRate(renderTarget, targetFps); } catch (Throwable ignored) {}
+        // PULSAR: este voto (FPS del stream) pisa el de Game.surfaceChanged(), que pide la frecuencia más alta compatible
+        // salvo que se permita bajarla. Con "Mantener la frecuencia alta" (experimental) se deja el de Game.
+        if (!prefs.keepDisplayRefresh) {
+            try { applySurfaceFrameRate(renderTarget, targetFps); } catch (Throwable ignored) {}
+        }
 
         try {
             MediaCodecInfo __info = videoDecoder.getCodecInfo();
@@ -575,6 +579,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         // Start the decoder
         videoDecoder.start();
+
+        // PULSAR: con "Ultra baja latencia", repetir KEY_LOW_LATENCY ya arrancado; algunos decodificadores solo lo
+        // aplican como parámetro en ejecución. Si no lo admite, lo ignora.
+        if (prefs.enableUltraLowLatency && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                Bundle params = new Bundle();
+                params.putInt(MediaCodec.PARAMETER_KEY_LOW_LATENCY, 1);
+                videoDecoder.setParameters(params);
+            } catch (IllegalStateException e) {
+                LimeLog.warning("PARAMETER_KEY_LOW_LATENCY rechazado: " + e);
+            }
+        }
 
 // Diagnostics: dump negotiated input/output formats and check vendor keys acceptance
         try {
@@ -2077,11 +2093,5 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
 
-
-    private boolean isMTKDecoderName(String name) {
-        if (name == null) return false;
-        String n = name.toLowerCase();
-        return n.startsWith("c2.mtk") || n.startsWith("omx.mtk");
-    }
 
 }
