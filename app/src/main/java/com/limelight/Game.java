@@ -36,6 +36,7 @@ import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
+import com.limelight.ui.DragClickListener;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamView;
 import com.limelight.utils.Dialog;
@@ -98,6 +99,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.ImageButton;
+import android.widget.SeekBar;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.PreferenceManager;
@@ -134,7 +136,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     // Only 2 touches are supported
     private final TouchContext[] touchContextMap = new TouchContext[2];
-    private final TouchContext[] trackpadContextMap = new TouchContext[2];
+    private final TrackpadContext[] trackpadContextMap = new TrackpadContext[2];
     private PanZoomHandler panZoomHandler;
     private long threeFingerDownTime = 0;
     private long fourFingerDownTime = 0;
@@ -284,15 +286,32 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public boolean allowChangeMouseMode = true;
     private ImageButton floatingMenuButton;
     private ImageButton overlayToggleButton;
-    private float floatingButtonDX, floatingButtonDY;
-    private boolean isButtonMoving = false;
-    private static final float CLICK_ACTION_THRESHOLD = 5;
-    private float floatingButtonStartX, floatingButtonStartY;
 
-    // Zoom button drag state
-    private float zoomButtonDX, zoomButtonDY;
-    private boolean isZoomButtonMoving = false;
-    private float zoomButtonStartX, zoomButtonStartY;
+    // PULSAR: acceso rápido (teclado de PC y sensibilidad del panel táctil del mando)
+    private View quickAccessBar;
+    private ImageButton quickKeyboardButton;
+    private ImageButton quickTouchpadButton;
+    // El botón del panel táctil solo aparece con un mando compatible conectado (se reevalúa al conectar/desconectar)
+    private final InputManager.InputDeviceListener touchpadDeviceListener = new InputManager.InputDeviceListener() {
+        @Override
+        public void onInputDeviceAdded(int deviceId) {
+            updateQuickTouchpadButton();
+        }
+
+        @Override
+        public void onInputDeviceRemoved(int deviceId) {
+            updateQuickTouchpadButton();
+        }
+
+        @Override
+        public void onInputDeviceChanged(int deviceId) {
+            updateQuickTouchpadButton();
+        }
+    };
+    private View touchpadSensitivityPanel;
+    private TextView touchpadSensitivityLabel;
+    private SeekBar touchpadSensitivitySeekBar;
+    private static final int TOUCHPAD_SENSITIVITY_STEP = 5; // % por paso del slider (rango 10-300 %)
 
     // Queue for batching commitText payloads
     private static final int UTF8_CHUNK_SIZE = 512;
@@ -600,39 +619,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 glPrefs.glRenderer,
                 this);
 
-// --- Force tight thresholds (prefConfig.forceTightThresholds) ---
-        try {
-            boolean forceTight = false;
-            if (prefConfig != null) {
-                try {
-                    java.lang.reflect.Field f = prefConfig.getClass().getDeclaredField("forceTightThresholds");
-                    f.setAccessible(true);
-                    Object v = f.get(prefConfig);
-                    if (v instanceof Boolean) forceTight = (Boolean) v;
-                } catch (Throwable ignored) {}
-            }
-            try { decoderRenderer.setForceTightThresholds(forceTight); } catch (Throwable ignored) {}
-            if (forceTight) {
-                LimeLog.info("ForceTightThresholds enabled: using vsync-based thresholds on all devices");
-            }
-        } catch (Throwable ignored) {}
-
-// --- latency profile selection ---
-        try {
-            if (prefConfig != null && prefConfig.preferLowerDelays) {
-                // Intermediate: more responsive than Balanced but not 0 µs
-                decoderRenderer.setPreferLowerDelays(true);
-                decoderRenderer.setPreferLowerDelaysTimeoutUs(500);  // 0.5 ms
-                prefConfig.framePacing = PreferenceConfiguration.FRAME_PACING_BALANCED;
-                LimeLog.info("PreferLowerDelays: preferLowerDelays=true, timeout=500us, pacing=BALANCED");
-            } else {
-                // Balanced default
-                decoderRenderer.setPreferLowerDelays(false);
-                decoderRenderer.setPreferLowerDelaysTimeoutUs(2000); // 2 ms
-                prefConfig.framePacing = PreferenceConfiguration.FRAME_PACING_BALANCED;
-                LimeLog.info("Balanced: preferLowerDelays=false, timeout=2000us, pacing=BALANCED");
-            }
-        } catch (Throwable ignored) {}
+        // PULSAR (defectos 1 y 5): se respeta el ritmo de fotogramas elegido por el usuario (antes se forzaba
+        // "Equilibrado" siempre) y desaparece la lectura por reflexión de forceTightThresholds, que nada activaba.
+        decoderRenderer.setPreferLowerDelays(prefConfig.preferLowerDelays);
+        decoderRenderer.setPreferLowerDelaysTimeoutUs(prefConfig.preferLowerDelays ? 500 : 2000);
+        LimeLog.info("Frame pacing=" + prefConfig.framePacing + " preferLowerDelays=" + prefConfig.preferLowerDelays);
 
 // Don't stream HDR if the decoder can't support it
         if (willStreamHdr && !decoderRenderer.isHevcMain10Hdr10Supported() && !decoderRenderer.isAv1Main10Supported()) {
@@ -798,6 +789,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         overlayToggleButton = findViewById(R.id.overlayToggleZoomButton);
         setupOverlayToggleButton();
 
+        initQuickAccess();
+
         //fixed size + pacing without back-pressure on MTK
         try {
             View root = findViewById(android.R.id.content);
@@ -854,55 +847,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 // Set initial appearance based on current state
                 updateZoomButtonAppearance();
 
-                // Touch listener for drag and click
-                overlayToggleButton.setOnTouchListener((view, event) -> {
-                    switch (event.getAction()) {
-                        case MotionEvent.ACTION_DOWN:
-                            zoomButtonStartX = event.getRawX();
-                            zoomButtonStartY = event.getRawY();
-                            zoomButtonDX = view.getX() - event.getRawX();
-                            zoomButtonDY = view.getY() - event.getRawY();
-                            isZoomButtonMoving = false;
-                            return true;
-                        case MotionEvent.ACTION_MOVE:
-                            float newX = event.getRawX() + zoomButtonDX;
-                            float newY = event.getRawY() + zoomButtonDY;
-
-                            // Check if it's a move or just a tap
-                            if (Math.abs(event.getRawX() - zoomButtonStartX) > CLICK_ACTION_THRESHOLD ||
-                                    Math.abs(event.getRawY() - zoomButtonStartY) > CLICK_ACTION_THRESHOLD) {
-                                isZoomButtonMoving = true;
-                            }
-
-                            // Ensure the button stays within screen bounds
-                            if (newX < 0) newX = 0;
-                            if (newY < 0) newY = 0;
-
-                            int maxOffsetX = getWindow().getDecorView().getWidth() - view.getWidth();
-                            if (newX > maxOffsetX) {
-                                newX = maxOffsetX;
-                            }
-
-                            int maxOffsetY = getWindow().getDecorView().getHeight() - view.getHeight();
-                            if (newY > maxOffsetY) {
-                                newY = maxOffsetY;
-                            }
-
-                            view.setX(newX);
-                            view.setY(newY);
-                            return true;
-                        case MotionEvent.ACTION_UP:
-                            if (!isZoomButtonMoving) {
-                                // It's a click event, toggle zoom mode
-                                toggleZoomMode();
-                                updateZoomButtonAppearance();
-                            }
-                            isZoomButtonMoving = false;
-                            return true;
-                        default:
-                            return false;
-                    }
-                });
+                overlayToggleButton.setOnTouchListener(new DragClickListener(overlayToggleButton, () -> {
+                    toggleZoomMode();
+                    updateZoomButtonAppearance();
+                }));
             } else {
                 overlayToggleButton.setVisibility(View.GONE);
             }
@@ -921,56 +869,92 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @SuppressLint("ClickableViewAccessibility")
     private void initFloatingButton() {
-        // Touch listener for drag and click
         if (floatingMenuButton != null) {
-            floatingMenuButton.setOnTouchListener((view, event) -> {
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        floatingButtonStartX = event.getRawX();
-                        floatingButtonStartY = event.getRawY();
-                        floatingButtonDX = view.getX() - event.getRawX();
-                        floatingButtonDY = view.getY() - event.getRawY();
-                        isButtonMoving = false;
-                        return true;
-                    case MotionEvent.ACTION_MOVE:
-                        float newX = event.getRawX() + floatingButtonDX;
-                        float newY = event.getRawY() + floatingButtonDY;
-
-                        // Check if it's a move or just a tap
-                        if (Math.abs(event.getRawX() - floatingButtonStartX) > CLICK_ACTION_THRESHOLD ||
-                                Math.abs(event.getRawY() - floatingButtonStartY) > CLICK_ACTION_THRESHOLD) {
-                            isButtonMoving = true;
-                        }
-
-                        // Ensure the button stays within screen bounds
-                        if (newX < 0) newX = 0;
-                        if (newY < 0) newY = 0;
-
-                        int maxOffsetX = getWindow().getDecorView().getWidth() - view.getWidth();
-                        if (newX > maxOffsetX) {
-                            newX = maxOffsetX;
-                        }
-
-                        int maxOffsetY = getWindow().getDecorView().getHeight() - view.getHeight();
-                        if (newY > maxOffsetY) {
-                            newY = maxOffsetY;
-                        }
-
-                        view.setX(newX);
-                        view.setY(newY);
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                        if (!isButtonMoving) {
-                            // It's a click event, show menu
-                            showGameMenu(null);
-                        }
-                        isButtonMoving = false;
-                        return true;
-                    default:
-                        return false;
-                }
-            });
+            floatingMenuButton.setOnTouchListener(new DragClickListener(floatingMenuButton, () -> showGameMenu(null)));
         }
+    }
+
+    // PULSAR: acceso rápido. Arrastrar cualquiera de los dos botones mueve la barra; pulsar ejecuta la acción.
+    @SuppressLint("ClickableViewAccessibility")
+    private void initQuickAccess() {
+        quickAccessBar = findViewById(R.id.quickAccessBar);
+        quickKeyboardButton = findViewById(R.id.quickKeyboardButton);
+        quickTouchpadButton = findViewById(R.id.quickTouchpadButton);
+        touchpadSensitivityPanel = findViewById(R.id.touchpadSensitivityPanel);
+        touchpadSensitivityLabel = findViewById(R.id.touchpadSensitivityLabel);
+        touchpadSensitivitySeekBar = findViewById(R.id.touchpadSensitivitySeekBar);
+
+        quickKeyboardButton.setOnTouchListener(new DragClickListener(quickAccessBar, this::toggleFullKeyboard));
+        quickTouchpadButton.setOnTouchListener(
+                new DragClickListener(quickAccessBar, this::toggleTouchpadSensitivityPanel));
+        quickAccessBar.setVisibility(prefConfig.showQuickAccess ? View.VISIBLE : View.GONE);
+        ((InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(touchpadDeviceListener, null);
+        updateQuickTouchpadButton();
+
+        findViewById(R.id.touchpadSensitivityHeader).setOnTouchListener(
+                new DragClickListener(touchpadSensitivityPanel, null));
+        findViewById(R.id.touchpadSensitivityClose).setOnClickListener(v -> toggleTouchpadSensitivityPanel());
+        touchpadSensitivitySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) { // al abrir el panel solo se posiciona el slider; no cambia el valor guardado
+                    applyTrackpadSensitivity(progress * TOUCHPAD_SENSITIVITY_STEP);
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                PreferenceConfiguration.saveTrackpadSensitivity(Game.this,
+                        prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+            }
+        });
+    }
+
+    public void toggleTouchpadSensitivityPanel() {
+        if (touchpadSensitivityPanel.getVisibility() == View.VISIBLE) {
+            touchpadSensitivityPanel.setVisibility(View.GONE);
+            return;
+        }
+        int current = Math.abs(prefConfig.trackpadSensitivityX);
+        touchpadSensitivitySeekBar.setProgress(Math.round((float) current / TOUCHPAD_SENSITIVITY_STEP));
+        updateTouchpadSensitivityLabel(current);
+        touchpadSensitivityPanel.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Aplica la sensibilidad al momento a los contextos del panel táctil (sin reconectar nada).
+     * Conserva el signo de cada eje: si el usuario invirtió un eje en ajustes, sigue invertido.
+     */
+    private void applyTrackpadSensitivity(int percent) {
+        prefConfig.trackpadSensitivityX = prefConfig.trackpadSensitivityX < 0 ? -percent : percent;
+        prefConfig.trackpadSensitivityY = prefConfig.trackpadSensitivityY < 0 ? -percent : percent;
+        for (TrackpadContext context : trackpadContextMap) {
+            if (context != null) {
+                context.setSensitivity(prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+            }
+        }
+        updateTouchpadSensitivityLabel(percent);
+    }
+
+    private void updateTouchpadSensitivityLabel(int percent) {
+        touchpadSensitivityLabel.setText(getString(R.string.touchpad_sensitivity_label, percent));
+    }
+
+    private void updateQuickTouchpadButton() {
+        boolean compatible = ControllerHandler.hasGamepadWithTouchpad();
+        quickTouchpadButton.setVisibility(compatible ? View.VISIBLE : View.GONE);
+        if (!compatible) {
+            touchpadSensitivityPanel.setVisibility(View.GONE);
+        }
+    }
+
+    private void updateQuickKeyboardState(boolean visible) {
+        quickKeyboardButton.setBackgroundResource(visible ?
+                R.drawable.floating_menu_button_active : R.drawable.floating_menu_button);
     }
 
     private void initKeyboardController(){
@@ -991,6 +975,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private void initkeyBoardLayoutController(){
         keyBoardLayoutController = new KeyBoardLayoutController((FrameLayout)rootView, this, prefConfig);
+        keyBoardLayoutController.setViewCallbacks(this::updateQuickKeyboardState);
         keyBoardLayoutController.refreshLayout();
         keyBoardLayoutController.show();
     }
@@ -1101,6 +1086,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 overlayToggleButton.setVisibility(View.GONE);
             }
 
+            quickAccessBar.setVisibility(View.GONE);
+            touchpadSensitivityPanel.setVisibility(View.GONE);
+
             if (virtualController != null) {
                 virtualController.hide();
             }
@@ -1134,6 +1122,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             if (overlayToggleZoomButtonShown) {
                 overlayToggleButton.setVisibility(View.VISIBLE);
             }
+
+            quickAccessBar.setVisibility(prefConfig.showQuickAccess ? View.VISIBLE : View.GONE);
 
             // Restore overlays to previous state when leaving PiP
 
@@ -1526,6 +1516,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
             inputManager.unregisterInputDeviceListener(keyboardTranslator);
         }
+        ((InputManager) getSystemService(Context.INPUT_SERVICE)).unregisterInputDeviceListener(touchpadDeviceListener);
 
         if (lowLatencyWifiLock != null) {
             lowLatencyWifiLock.release();
@@ -3963,6 +3954,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         } else {
             performanceOverlayView.setVisibility(View.GONE);
+        }
+        if (decoderRenderer != null) {
+            decoderRenderer.updateFrameRenderedTracking();
         }
     }
 

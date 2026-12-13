@@ -229,6 +229,38 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return hasGameController;
     }
 
+    /**
+     * PULSAR: ¿hay conectado un mando con panel táctil (DualShock 4, DualSense y similares)?
+     * Con kernels antiguos el panel forma parte del propio mando; desde 4.10 es un dispositivo aparte con el mismo
+     * descriptor que el mando (la misma asociación que usa {@link #isAssociatedJoystick}).
+     */
+    public static boolean hasGamepadWithTouchpad() {
+        List<InputDevice> devices = new ArrayList<>();
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice dev = InputDevice.getDevice(id);
+            if (dev != null) devices.add(dev);
+        }
+        return hasGamepadWithTouchpad(devices);
+    }
+
+    static boolean hasGamepadWithTouchpad(List<InputDevice> devices) {
+        for (InputDevice pad : devices) {
+            if ((pad.getSources() & InputDevice.SOURCE_TOUCHPAD) != InputDevice.SOURCE_TOUCHPAD) {
+                continue;
+            }
+            if ((pad.getSources() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
+                return true;
+            }
+            for (InputDevice other : devices) {
+                if (other != pad && (other.getSources() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK &&
+                        other.getDescriptor().equals(pad.getDescriptor())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Override
     public void onInputDeviceAdded(int deviceId) {
         // Nothing happening here yet

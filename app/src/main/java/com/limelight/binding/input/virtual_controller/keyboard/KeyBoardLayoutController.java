@@ -82,6 +82,8 @@ public class KeyBoardLayoutController {
     private static final HashMap<Integer, Runnable> longClickRunnables = new HashMap<>();
 
     private final BitSet modifierKeyStates = new BitSet();
+    // Teclas cuyo "pulsar" ya llegó al PC y aún no su "soltar" (incluye modificadoras bloqueadas)
+    private final BitSet keysDownOnHost = new BitSet();
 
     public boolean isModifierKeyPressed(int keyCode) {
         return modifierKeyStates.get(keyCode);
@@ -204,6 +206,7 @@ public class KeyBoardLayoutController {
             KeyEvent keyEvent = new KeyEvent(keyAction, keyCode);
             keyEvent.setSource(0);
             sendKeyEvent(keyEvent);
+            keysDownOnHost.set(keyCode, keyAction == KeyEvent.ACTION_DOWN);
 
             if (_isModifierKey) {
                 Runnable longClickRunnable = longClickRunnables.get(keyCode);
@@ -289,6 +292,8 @@ public class KeyBoardLayoutController {
             }
         }
         keyboardView.setVisibility(View.GONE);
+        keyPopup.dismiss();
+        releaseKeysDownOnHost();
         if (!temporary) {
             shown = false;
         }
@@ -300,6 +305,22 @@ public class KeyBoardLayoutController {
 
     public void hide() {
         hide(false);
+    }
+
+    /**
+     * PULSAR: al ocultar el teclado, suelta en el PC lo que siga pulsado (Ctrl/Alt/Mayús bloqueadas o una tecla
+     * bajo el dedo); si no, el PC se quedaría con la tecla pulsada.
+     */
+    private void releaseKeysDownOnHost() {
+        for (int keyCode = keysDownOnHost.nextSetBit(0); keyCode >= 0; keyCode = keysDownOnHost.nextSetBit(keyCode + 1)) {
+            KeyEvent up = new KeyEvent(KeyEvent.ACTION_UP, keyCode);
+            up.setSource(0);
+            sendKeyEvent(up);
+            View key = keyboardView.findViewWithTag(String.valueOf(keyCode));
+            if (key != null) key.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+        }
+        keysDownOnHost.clear();
+        modifierKeyStates.clear();
     }
 
     public void show() {

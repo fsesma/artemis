@@ -60,6 +60,11 @@ public class TrackpadContext implements TouchContext {
     public TrackpadContext(NvConnection conn, int actionIndex, boolean swapAxis, int sensitivityX, int sensitivityY) {
         this(conn, actionIndex);
         this.swapAxis = swapAxis;
+        setSensitivity(sensitivityX, sensitivityY);
+    }
+
+    /** Sensibilidad en % (100 = 1:1; negativo invierte el eje). Se aplica desde el siguiente movimiento. */
+    public void setSensitivity(int sensitivityX, int sensitivityY) {
         this.sensitivityX = (float) sensitivityX / 100;
         this.sensitivityY = (float) sensitivityY / 100;
     }

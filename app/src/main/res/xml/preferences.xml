@@ -51,7 +51,7 @@
             seekbar:step="500" />
 
         <ListPreference
-            android:defaultValue="latency"
+            android:defaultValue="balanced"
             android:entries="@array/video_frame_pacing_names"
             android:entryValues="@array/video_frame_pacing_values"
             android:key="frame_pacing"
@@ -365,23 +365,23 @@
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="100"
             android:key="seekbar_trackpad_sensitivity_x"
-            android:max="200"
+            android:max="300"
             android:summary="@string/summary_trackpad_sensitivity_x"
             android:text="%"
             android:title="@string/title_trackpad_sensitivity_x"
             app:iconSpaceReserved="false"
-            seekbar:min="-200"
-            seekbar:step="10" />
+            seekbar:min="-300"
+            seekbar:step="5" />
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="100"
             android:key="seekbar_trackpad_sensitivity_y"
-            android:max="200"
+            android:max="300"
             android:summary="@string/summary_trackpad_sensitivity_y"
             android:text="%"
             android:title="@string/title_trackpad_sensitivity_y"
             app:iconSpaceReserved="false"
-            seekbar:min="-200"
-            seekbar:step="10" />
+            seekbar:min="-300"
+            seekbar:step="5" />
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="checkbox_trackpad_drag_drop_vibration"
@@ -501,6 +501,12 @@
             android:key="checkbox_enable_floating_button"
             android:summary="@string/summary_floating_button"
             android:title="@string/title_floating_button"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_show_quick_access"
+            android:summary="@string/summary_quick_access"
+            android:title="@string/title_quick_access"
             app:iconSpaceReserved="false" />
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="90"

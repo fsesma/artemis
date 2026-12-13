@@ -529,7 +529,9 @@ public class MediaCodecHelper {
 
 //derflacco
         // NVIDIA Tegra extra low-latency toggles
-        if (isNvidiaDecoder(decoderInfo.getName())) {
+        // PULSAR (defecto 6): solo en los primeros intentos; antes se añadían siempre, nunca se llegaba al intento
+        // sin opciones y el bucle de configuración no terminaba si el decoder las rechazaba.
+        if (tryNumber < 4 && isNvidiaDecoder(decoderInfo.getName())) {
             safeSet(videoFormat, "media.low-latency.enable", 1);
             safeSet(videoFormat, "vendor.low-latency.enable", 1);
             safeSet(videoFormat, "disable-output-reorder", 1);
@@ -657,8 +659,8 @@ public class MediaCodecHelper {
                 // Standard Android hints
                 safeSet(videoFormat, MediaFormat.KEY_OPERATING_RATE, (int) Short.MAX_VALUE);
                 safeSet(videoFormat, MediaFormat.KEY_PRIORITY, 0);
+                setNewOption = true; // PULSAR (defecto 6): antes fuera del if, el bucle no terminaba
             }
-            setNewOption = true;
         }
 
         else if (isDecoderInList(kirinDecoderPrefixes, decoderInfo.getName())) {

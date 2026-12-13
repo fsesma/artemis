@@ -349,7 +349,7 @@
     <string name="accessibility_description_text">Solo se usa cuando el sistema intercepta atajos del teclado físico. Algunos sistemas reservan atajos de teclado para Android y no llegan al PC. PULSAR no lee lo que escribes ni recoge contraseñas, números de tarjeta ni ningún otro dato privado.</string>
 
     <!-- Menú de juego -->
-    <string name="game_menu_toggle_keyboard">Mostrar teclado en pantalla</string>
+    <string name="game_menu_toggle_keyboard">Teclado de Android (escribir texto)</string>
     <string name="game_menu_toggle_hud">Mostrar/ocultar estadísticas</string>
     <string name="game_menu_toggle_floating_button">Mostrar/ocultar botón flotante</string>
     <string name="game_menu_select_mouse_mode">Modo de ratón</string>
@@ -358,7 +358,7 @@
     <string name="game_menu_rotate_screen">Girar pantalla</string>
     <string name="game_menu_toggle_keyboard_model">Mostrar/ocultar teclas especiales</string>
     <string name="game_menu_toggle_virtual_model">Mostrar/ocultar mando en pantalla</string>
-    <string name="game_menu_toggle_virtual_keyboard_model">Mostrar/ocultar teclado completo</string>
+    <string name="game_menu_toggle_virtual_keyboard_model">Teclado de PC (completo)</string>
     <string name="game_menu_switch_touch_sensitivity_model">Cambiar sensibilidad táctil</string>
 
     <string name="game_menu_toggle_mouse_on">Activar ratón con el mando</string>
@@ -424,6 +424,13 @@
     <string name="summary_quit_dialog">El botón atrás físico abre un menú durante la transmisión:\nteclado en pantalla, estadísticas, modo táctil, teclas especiales</string>
     <string name="title_floating_button">Botón flotante</string>
     <string name="summary_floating_button">Muestra el botón flotante</string>
+    <string name="title_quick_access">Acceso rápido</string>
+    <string name="summary_quick_access">Botones flotantes durante el stream: teclado de PC y sensibilidad del panel táctil del mando</string>
+    <string name="quick_pc_keyboard">Teclado de PC</string>
+    <string name="quick_touchpad_sensitivity">Sensibilidad del panel táctil</string>
+    <string name="touchpad_sensitivity_label">Panel táctil del mando: %1$d %%</string>
+    <string name="touchpad_sensitivity_hint">Se aplica al momento y se guarda. Arrastra la cabecera para mover el panel.</string>
+    <string name="close">Cerrar</string>
     <string name="dialog_custom_resolution">La resolución se aplica al salir de los ajustes.</string>
     <string name="summary_custom_resolution">Añade una resolución con el formato ancho x alto. Las resoluciones poco comunes pueden no funcionar.\nEj.: 1920x1080\nSi no es la resolución nativa, puede no cubrir la zona del notch. Con la misma relación de aspecto puedes elegir «Estirar» para ocupar toda la pantalla.</string>
     <string name="title_custom_resolution">Resolución personalizada</string>
@@ -484,10 +491,10 @@
     <string name="summary_device_rumble">Actívalo si la vibración del mando conectado no te convence.\nNo funciona si fuerzas el controlador USB integrado de PULSAR.</string>
     <string name="title_clear_default_special_button">Desactivar teclas especiales predeterminadas</string>
     <string name="summary_clear_default_special_button">Oculta los atajos integrados del menú atrás y deja solo los que hayas importado.</string>
-    <string name="title_trackpad_sensitivity_x">Sensibilidad del trackpad X</string>
-    <string name="summary_trackpad_sensitivity_x">Sensibilidad horizontal del trackpad; un valor negativo invierte la dirección</string>
-    <string name="title_trackpad_sensitivity_y">Sensibilidad del trackpad Y</string>
-    <string name="summary_trackpad_sensitivity_y">Sensibilidad vertical del trackpad; un valor negativo invierte la dirección</string>
+    <string name="title_trackpad_sensitivity_x">Sensibilidad del panel táctil X</string>
+    <string name="summary_trackpad_sensitivity_x">Sensibilidad horizontal del cursor con el panel táctil del mando (DualSense/DualShock) o un trackpad; un valor negativo invierte la dirección</string>
+    <string name="title_trackpad_sensitivity_y">Sensibilidad del panel táctil Y</string>
+    <string name="summary_trackpad_sensitivity_y">Sensibilidad vertical del cursor con el panel táctil del mando (DualSense/DualShock) o un trackpad; un valor negativo invierte la dirección</string>
     <string name="title_trackpad_drag_drop_vibration">Vibrar al arrastrar con el trackpad</string>
     <string name="summary_trackpad_drag_drop_vibration">Vibra al arrastrar y soltar en dispositivos Samsung con trackpad.</string>
     <string name="title_trackpad_drag_drop_threshold">Tiempo de pulsación para arrastrar</string>

@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.PowerManager;
 import android.os.Process;
+import android.util.Log;
 import android.view.Display;
 
 import com.limelight.R;
@@ -30,6 +31,8 @@ public final class TelemetryMonitor implements MediaCodec.OnFrameRenderedListene
 
     static final String NA = "—";
     static final String EST = "≈";
+    /** Línea por segundo en logcat (clave=valor) para medir A/B desde el PC: adb logcat -s PULSAR_TEL */
+    static final String LOG_TAG = "PULSAR_TEL";
 
     private final Context context;
     private final StreamTelemetry telemetry;
@@ -107,6 +110,7 @@ public final class TelemetryMonitor implements MediaCodec.OnFrameRenderedListene
                 long rtt = MoonBridge.getEstimatedRttInfo();
                 String full = formatFull(context, s, sys, rtt, MoonBridge.getPendingVideoFrames());
                 if (prefs.enablePerfLogging) trackBest(s, full);
+                Log.i(LOG_TAG, formatLogLine(s, sys, rtt, MoonBridge.getPendingVideoFrames()));
                 if (overlay) listener.onPerfUpdate(prefs.enablePerfOverlayLite ? formatCompact(context, s, rtt) : full);
             }
 
@@ -204,6 +208,19 @@ public final class TelemetryMonitor implements MediaCodec.OnFrameRenderedListene
                 Double.isNaN(sys.batteryC) ? NA : String.format(Locale.getDefault(), "%.1f °C", sys.batteryC))).append('\n');
         sb.append(c.getString(R.string.tel_legend));
         return sb.toString();
+    }
+
+    static String formatLogLine(StreamTelemetry.Snapshot s, SystemSample sys, long rttInfo, int pendingFrames) {
+        return String.format(Locale.US,
+                "res=%dx%d fps=%d hz=%.0f rx=%.1f dec=%.1f rend=%.1f disp=%.1f lost=%d lossEv=%d drop=%d rep=%d rec=%d " +
+                        "d50=%.2f d95=%.2f d99=%.2f dmean=%.2f dmax=%.2f p50=%.2f p95=%.2f host=%.2f hostMax=%.2f " +
+                        "reasm=%.2f jit=%.2f mbps=%.1f rtt=%d rttVar=%d pend=%d cpu=%.1f therm=%d batt=%.1f",
+                s.width, s.height, s.streamFps, sys.displayHz, s.receivedFps, s.decodedFps, s.renderedFps, s.displayedFps,
+                s.lost, s.lossEvents, s.dropped, s.repeated, s.recoveries,
+                s.decodeP50, s.decodeP95, s.decodeP99, s.decodeMean, s.decodeMax, s.presentP50, s.presentP95,
+                s.hostMean, s.hostMax, s.reassemblyMean, s.arrivalJitterMs, s.bitrateMbps,
+                rttInfo < 0 ? -1 : rttInfo >>> 32, rttInfo < 0 ? -1 : rttInfo & 0xFFFFFFFFL, pendingFrames,
+                sys.cpuPercent, sys.thermalStatus, sys.batteryC);
     }
 
     static String formatCompact(Context c, StreamTelemetry.Snapshot s, long rttInfo) {

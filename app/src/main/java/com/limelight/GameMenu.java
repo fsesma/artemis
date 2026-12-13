@@ -14,6 +14,7 @@ import android.view.Window;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
+import com.limelight.binding.input.ControllerHandler;
 import com.limelight.binding.input.GameInputDevice;
 import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.preferences.PreferenceConfiguration;
@@ -252,7 +253,6 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(R.string.game_menu_toggle_floating_button), true, game::toggleFloatingButtonVisibility));
         options.add(new MenuOption(getString(R.string.game_menu_toggle_keyboard_model), true, game::toggleKeyboardController));
         options.add(new MenuOption(getString(R.string.game_menu_toggle_virtual_model), true, game::toggleVirtualController));
-        options.add(new MenuOption(getString(R.string.game_menu_toggle_virtual_keyboard_model), true, game::toggleFullKeyboard));
         options.add(new MenuOption(getString(R.string.game_menu_task_manager), true, () -> sendKeys(new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_ESCAPE})));
 
         // **FIXED:** This is a UI navigation action, so it should not use withGameFocus.
@@ -311,6 +311,15 @@ public class GameMenu implements Game.GameMenuCallbacks {
                         this.showServerCmd(serverCmds);
                     }
                 }));
+
+        // PULSAR: el teclado de PC completo y la sensibilidad del panel táctil, a un paso desde el mando
+        options.add(new MenuOption(getString(R.string.game_menu_toggle_virtual_keyboard_model), true,
+                game::toggleFullKeyboard));
+
+        if (ControllerHandler.hasGamepadWithTouchpad()) {
+            options.add(new MenuOption(getString(R.string.quick_touchpad_sensitivity), true,
+                    game::toggleTouchpadSensitivityPanel));
+        }
 
         options.add(new MenuOption(getString(R.string.game_menu_toggle_keyboard), true,
                 game::toggleKeyboard));

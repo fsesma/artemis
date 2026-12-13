@@ -176,7 +176,8 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_TOUCHSCREEN_TRACKPAD = true;
     private static final String DEFAULT_AUDIO_CONFIG = "2"; // Stereo
     private static final boolean DEFAULT_LATENCY_TOAST = false;
-    private static final String DEFAULT_FRAME_PACING = "latency";
+    // PULSAR Fase 6: "Equilibrado" es el modo medido (0,03 % de fotogramas descartados); "latency" queda a elección
+    private static final String DEFAULT_FRAME_PACING = "balanced";
     private static final boolean DEFAULT_ABSOLUTE_MOUSE_MODE = false;
     private static final boolean DEFAULT_ENABLE_AUDIO_FX = false;
     private static final boolean DEFAULT_REDUCE_REFRESH_RATE = false;
@@ -226,7 +227,6 @@ public class PreferenceConfiguration {
     public int width, height, bitrate;
     public float fps;
 //    public String customBitrate;
-    public boolean forceTightThresholds = false; // default off
     public boolean enableUltraLowLatency;
     public String customResolution;
     public String customRefreshRate;
@@ -270,6 +270,7 @@ public class PreferenceConfiguration {
     public boolean enableLatencyToast;
     public boolean enableBackMenu;
     public boolean enableFloatingButton;
+    public boolean showQuickAccess;
     public boolean showOverlayZoomToggleButton;
 
     //Invert video width/height
@@ -598,7 +599,14 @@ public class PreferenceConfiguration {
         return prefs.getString(FRAME_PACING_PREF_STRING, DEFAULT_FRAME_PACING);
     }
 
-    
+    /** PULSAR: guarda la sensibilidad elegida en el panel flotante (en la configuración base, como el resto de escrituras). */
+    public static void saveTrackpadSensitivity(Context context, int sensitivityX, int sensitivityY) {
+        ProfilesManager.getInstance().getOverlayingSharedPreferences(context).edit()
+                .putInt(SEEKBAR_TRACKPAD_SENSITIVITY_X, sensitivityX)
+                .putInt(SEEKBAR_TRACKPAD_SENSITIVITY_Y, sensitivityY)
+                .apply();
+    }
+
     public static boolean getPreferLowerDelays(Context context) {
         SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
         // default true: favor lower delay unless user opts out
@@ -888,6 +896,7 @@ private static int getFramePacingValue(Context context) {
         config.enableLatencyToast = prefs.getBoolean(LATENCY_TOAST_PREF_STRING, DEFAULT_LATENCY_TOAST);
         config.enableBackMenu = prefs.getBoolean(CHECKBOX_ENABLE_QUIT_DIALOG,true);
         config.enableFloatingButton = prefs.getBoolean(CHECKBOX_ENABLE_FLOATING_BUTTON,DEFAULT_ENABLE_FLOATING_BUTTON);
+        config.showQuickAccess = prefs.getBoolean("checkbox_show_quick_access", true);
         config.showOverlayZoomToggleButton = prefs.getBoolean(CHECKBOX_SHOW_OVERLAY_ZOOM_TOGGLE_BUTTON, DEFAULT_SHOW_OVERLAY_TOGGLE_BUTTON);
         config.autoOrientation = prefs.getBoolean(CHECKBOX_AUTO_ORIENTATION,false);
         config.autoInvertVideoResolution = prefs.getBoolean(AUTO_INVERT_VIDEO_RESOLUTION_PREF_STRING, DEFAULT_AUTO_INVERT_VIDEO_RESOLUTION);

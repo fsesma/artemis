@@ -67,27 +67,27 @@ Núcleo nativo: fork propio de `moonlight-common-c` = upstream + los 2 commits d
 
 | # | Defecto | Ubicación |
 |---|---|---|
-| 1 | `framePacing` forzado a BALANCED: se ignora el ajuste del usuario | `Game.java` (bloque "latency profile selection") |
-| 2 | Drenado *latest‑only* activo por defecto: compite con el Choreographer; pérdida autosostenida de frames tras un hipo | `MediaCodecDecoderRenderer.java` (`LATEST_ONLY_LOW_LATENCY`) |
-| 3 | Watchdog C2 fuera del bucle: nunca actúa; `flush()` inútil al cerrar | `MediaCodecDecoderRenderer.java` (`WATCHDOG_C2_SLEEP`) |
+| 1 | ~~`framePacing` forzado a BALANCED: se ignora el ajuste del usuario~~ **Resuelto en la Fase 6** | `Game.java` (bloque "latency profile selection") |
+| 2 | ~~Drenado *latest‑only* activo por defecto: compite con el Choreographer; pérdida autosostenida de frames tras un hipo~~ **Resuelto en la Fase 6 (medido)** | `MediaCodecDecoderRenderer.java` (`LATEST_ONLY_LOW_LATENCY`) |
+| 3 | ~~Watchdog C2 fuera del bucle: nunca actúa; `flush()` inútil al cerrar~~ **Eliminado en la Fase 6** | `MediaCodecDecoderRenderer.java` (`WATCHDOG_C2_SLEEP`) |
 | 4 | ~~`enqueueNsByPtsUs` usado desde dos hilos sin sincronización; claves en ms~~ **Resuelto en la Fase 5** | `MediaCodecDecoderRenderer.java` |
-| 5 | Lectura por reflexión de `forceTightThresholds`, que nadie usa | `Game.java` |
-| 6 | Bucle de configuración del decoder sin límite (bloques NVIDIA/MTK) | `MediaCodecHelper.setDecoderLowLatencyOptions` |
-| 7 | Frecuencia de pantalla leída una sola vez | `MediaCodecDecoderRenderer.startRendererThread` |
+| 5 | ~~Lectura por reflexión de `forceTightThresholds`, que nadie usa~~ **Eliminado en la Fase 6** | `Game.java` |
+| 6 | ~~Bucle de configuración del decoder sin límite (bloques NVIDIA/MTK)~~ **Resuelto en la Fase 6** (sin medir: el S24 usa Qualcomm) | `MediaCodecHelper.setDecoderLowLatencyOptions` |
+| 7 | ~~Frecuencia de pantalla leída una sola vez~~ **Resuelto en la Fase 6** (se relee cada segundo; sin medir) | `MediaCodecDecoderRenderer.startRendererThread` |
 | 8 | ~~Overlay: "pérdida de paquetes" muestra pérdida de frames; tiempos en ms enteros; formateo en el hilo de decodificación~~ **Resuelto en la Fase 5** | `MediaCodecDecoderRenderer.submitDecodeUnit` |
 
 ## 6. Ports planificados
 
 | Prioridad | Cambio | Origen |
 |---|---|---|
-| P0 | Corregir defectos 1, 2, 3, 5, 7 | Super Artemis `f2e8ebff` (parcial) |
-| P0 | Acotar bucle del decoder (defecto 6) | Super Artemis `f2e8ebff` |
+| ~~P0~~ | ~~Corregir defectos 1, 2, 3, 5, 7~~ Hecho en la Fase 6 (implementación propia, medida) | Super Artemis `f2e8ebff` (parcial) |
+| ~~P0~~ | ~~Acotar bucle del decoder (defecto 6)~~ Hecho en la Fase 6 | Super Artemis `f2e8ebff` |
 | ~~P0~~ | ~~Medición de decodificación thread‑safe y sub‑ms (defecto 4)~~ Hecho en la Fase 5 con implementación propia | idea: Perigee `DecodeLatencyTracker` |
 | P1 | Actualizar moonlight-common-c a upstream + commits Apollo | moonlight-stream/moonlight-common-c |
 | P1 | ADPF (`PerformanceHintManager`) | Perigee `AdpfHintSession` |
 | P1 | Seguimiento de frecuencia con `DisplayListener` | Perigee `DisplayRateTracker` |
 | P1 | Reaplicar `KEY_LOW_LATENCY` tras `start()` | Super Artemis `d5cb32f4` |
-| P1 | Overlay fuera del hilo de decodificación (**hecho en la Fase 5**, propio); sin asignaciones por frame en el bucle de render (pendiente, Fase 6) | Perigee `7bd7dd70`, `0a0982d8` |
+| P1 | Overlay fuera del hilo de decodificación (**hecho en la Fase 5**, propio); sin asignaciones por frame en el bucle de render (el `BufferInfo` por vuelta desapareció en la Fase 6) | Perigee `7bd7dd70`, `0a0982d8` |
 | P1 | `setProducerThrottlingEnabled(false)` en Android 17+ | Moonlight `6d4c64a5` |
 | P1 | Arreglos de trackpad, pantalla completa y Alt derecho (Mac) | Artemis `102ad01b`, `16d21834`, `6a027ce9`, `c888f735`, `278a4020` |
 | P2 | MediaCodec asíncrono (con flag), cola Balanced 1 frame, copia JNI única, flags nativos | Perigee / propio — solo con A/B |
@@ -259,6 +259,104 @@ por defecto. Android puede agruparlos o retrasarlos, pero la marca de tiempo es 
 - Coste del colector: 20–40 ns por fotograma (5 registros + cierre de ventana), microbenchmark en la JVM de escritorio
   (JDK 21), un solo hilo. No es una medida en el teléfono; queda pendiente medirlo en ART en la Fase 6.
 - **Sin validar en dispositivo**: no había teléfono conectado. Pendiente comprobarlo con el S24 Ultra.
+
+### Funciones: acceso rápido al teclado de PC y sensibilidad del panel táctil (2026‑12‑13)
+
+**Qué había (heredado)**
+- Teclado de PC completo: `KeyBoardLayoutController`, capa superpuesta sobre el stream, así que no cambia la resolución
+  ni el escalado. Se abría desde "Menú avanzado" o con el gesto de 4 dedos. Las combinaciones ya funcionaban: se mantiene
+  la modificadora con un dedo, o se bloquea con una pulsación larga si las modificadoras fijas están activas.
+- Panel táctil del DualSense/DualShock como cursor: con el puntero capturado, Android lo entrega como `SOURCE_TOUCHPAD`,
+  que va a `TrackpadContext`, escalado por `trackpadSensitivityX/Y`. Ese valor solo se leía al empezar la sesión.
+
+**Cambios**
+- **Acceso rápido** (`quickAccessBar`, arriba a la derecha y arrastrable): dos botones, "Teclado de PC" (se resalta
+  mientras el teclado está abierto) y "Sensibilidad del panel táctil". Se puede desactivar en Ajustes ("Acceso rápido",
+  activado por defecto). Los botones no toman el foco, así que el mando sigue yendo al juego.
+- **Panel de sensibilidad** flotante, que se mueve desde su cabecera. Rango 10–300 % en pasos de 5 %.
+  - Se aplica al momento con `TrackpadContext.setSensitivity`, sin recrear contextos ni reconectar.
+  - Se guarda al soltar el slider (`PreferenceConfiguration.saveTrackpadSensitivity`).
+  - Conserva el signo de cada eje, de modo que la inversión configurada en Ajustes se mantiene.
+  - En Ajustes el rango pasa de ±200 a ±300 y el paso de 10 a 5, para que coincidan.
+- **Con mando**: el menú del juego (doble pulsación mantenida de Start) tiene ahora "Teclado de PC (completo)" y
+  "Sensibilidad del panel táctil" en el menú principal. "Mostrar teclado en pantalla" pasa a llamarse
+  "Teclado de Android (escribir texto)" para no confundirlo con el teclado de PC.
+- **Defecto corregido (heredado)**: si se cerraba el teclado de PC con una tecla pulsada o una modificadora bloqueada,
+  el PC se quedaba con esa tecla pulsada. Ahora `KeyBoardLayoutController` registra lo enviado y suelta lo pendiente
+  al ocultarse, también al entrar en PiP.
+- **Refactor**: el código duplicado de arrastrar/pulsar de los botones flotantes (menú y zoom) pasa a `ui/DragClickListener`,
+  que también usan los nuevos controles. El comportamiento es el mismo: umbral de 5 px y límite dentro de la pantalla.
+- Iconos `ic_pc_keyboard` e `ic_touchpad_cursor` de Material Icons (Apache 2.0).
+
+**Límites**
+- El slider afecta al panel táctil cuando mueve el cursor del PC a través de PULSAR (puntero capturado). No cambia nada
+  si el panel se reenvía al PC como panel táctil del mando ni en el modo de cursor local.
+- Si el perfil activo define su propia sensibilidad, al iniciar la siguiente sesión manda la del perfil. El valor se
+  guarda en la configuración base, como el resto de escrituras.
+- Con mando, el teclado y el panel se abren desde el menú, pero las teclas y el slider se usan por tacto.
+
+**Verificación**
+- `assembleDebug` correcto; tests unitarios **60/60**. Nuevos:
+  - `TrackpadContextSensitivityTest`: el cambio se aplica al siguiente movimiento y la sensibilidad negativa sigue
+    invirtiendo el eje.
+  - `KeyBoardLayoutControllerTest`: abrir/cerrar con aviso de visibilidad, orden de Ctrl+A, liberación al cerrar con
+    teclas pulsadas o con Ctrl bloqueada.
+- Las dos pruebas de liberación fallan si se quita la corrección (comprobado por mutación).
+- **Sin validar en dispositivo**: no había teléfono conectado.
+
+### Fase 6 — Optimización (P0) medida en dispositivo (2026‑12‑13)
+
+**Cambios**
+- Defecto 1: se respeta el "Ritmo de fotogramas" elegido. El valor por defecto pasa de "Mínima latencia" (que antes
+  se ignoraba y se forzaba "Equilibrado") a **"Equilibrado"**, que es el modo medido.
+- Defecto 2: fuera el drenado *latest‑only*. Presentaba fotogramas por su cuenta, en paralelo al Choreographer, y
+  asignaba un `BufferInfo` en cada vuelta del bucle.
+- Defecto 3: fuera el "watchdog C2". Solo se ejecutaba al cerrar la sesión.
+- Defecto 5: fuera el campo `forceTightThresholds` y su lectura por reflexión. Nada lo activaba.
+- Defecto 6: las opciones NVIDIA/MediaTek ya no se añaden en todos los intentos, así que siempre se llega al intento sin
+  opciones y el bucle termina.
+- Defecto 7: la frecuencia de pantalla se relee una vez por segundo en el hilo de render.
+- Defecto nuevo, en "Mínima latencia": antes de presentar, el drenado esperaba hasta 2 ms por si llegaba otro
+  fotograma. Ahora no espera (`dequeueOutputBuffer(info, 0)`), igual que Moonlight. **Sin medir.**
+- Eliminado código muerto del hilo de render: la media de llegada que nunca se leía, un `isC2Decoder` sin uso y otros.
+- Telemetría:
+  - Una línea `clave=valor` por segundo en logcat (`PULSAR_TEL`) cuando el panel o el registro están activos.
+  - El aviso de presentación de MediaCodec se activa también si se enciende el panel durante la sesión. Antes solo
+    se activaba si el panel estaba encendido al empezar.
+
+**Método**
+- Dispositivo: S24 Ultra (Android 17, `c2.qti.hevc.decoder.low_latency`), por Wi‑Fi.
+- Host: PC‑Lalo con Apollo, 1280×720 a 60 FPS, HEVC, ~7 Mbps, el mismo vídeo en movimiento. Unos 3 minutos por sesión.
+- Build *release* firmado con la clave de depuración local. El debug compila el código nativo sin optimizar.
+- Fuentes de datos:
+  - SurfaceFlinger (`dumpsys SurfaceFlinger --timestats`), por capa e independiente de la app.
+  - La telemetría propia (`PULSAR_TEL`).
+- Scripts en `tools/bench/` (`analyze.py`, `tsanalyze.py`).
+
+**Resultados (A = base de la Fase 5; B = esta fase, modo Equilibrado)**
+
+| Métrica | A | B |
+|---|---|---|
+| Fotogramas descartados por SurfaceFlinger | 10,30 % (1546/15016) | **0,03 %** (4/14453) |
+| Intervalos ≥ 24 ms entre presentaciones (repetición/salto) | 11,96 % | **1,55 %** |
+| Intervalo entre presentaciones p95 | 33 ms | **16 ms** |
+| Cola → pantalla (post2present), mediana | 31 ms | 31 ms |
+| Decodificación, mediana de p50 | 5,75 ms | 5,85 ms |
+| CPU del proceso, mediana | 7,7 % | 7,5 % |
+| Descartes de la propia app | 36 | 5 |
+
+Conclusión: en Equilibrado la fluidez mejora mucho y la latencia no cambia. El consumo de CPU y la decodificación
+quedan dentro del ruido.
+
+**Sin medir / pendiente**
+- Modo "Mínima latencia", con la corrección de los 2 ms. Hubo una sesión preliminar corta, sin control del contenido:
+  - cola → pantalla de 23 ms (frente a 31 ms);
+  - pero 13,8 % de intervalos ≥ 24 ms y 5,2 % de descartes.
+  
+  No basta para concluir nada.
+- La pantalla trabajó a **60 Hz** con el stream de 60 FPS, por el voto `setFrameRate` de la superficie. Los 31 ms de
+  cola → pantalla son unos 2 vsync a 60 Hz. Mantener 120 Hz podría bajar esa latencia, pero hay que medirlo.
+- Ports P1 (ADPF, `KEY_LOW_LATENCY` tras `start()`, `setProducerThrottlingEnabled` en Android 17+) sin empezar.
 
 ## 9. Problemas conocidos
 

@@ -45,10 +45,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private boolean preferLowerDelays = false;
 
 
-    // Force tight thresholds regardless of device refresh (use vsyncPeriodNs always)
-    private volatile boolean forceTightThresholds = false;
-    /** Toggle tight frame pacing thresholds globally. */
-    public void setForceTightThresholds(boolean v) { this.forceTightThresholds = v; }
     // PULSAR telemetría: colector de la sesión (siempre activo) y bucle de 1 Hz (panel y registro)
     private final StreamTelemetry telemetry = new StreamTelemetry();
     private volatile TelemetryMonitor telemetryMonitor; // se crea en setup(); lo leen otros hilos
@@ -573,11 +569,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         videoDecoder.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT);
 
-        // Avisos de presentación solo con panel o registro activos: la ruta por defecto no cambia
-        TelemetryMonitor monitor = telemetryMonitor;
-        if (monitor != null && monitor.handler() != null && (prefs.enablePerfOverlay || prefs.enablePerfLogging)) {
-            videoDecoder.setOnFrameRenderedListener(monitor, monitor.handler());
-        }
+        updateFrameRenderedTracking();
 
         // Start the decoder
         videoDecoder.start();
@@ -1090,89 +1082,43 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 // Boost thread priority to reduce decoding latency
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);
 
-                // Compute display refresh and vsync period once (fallback 60 Hz if unavailable)
-                long vsyncPeriodNs;
-                float displayHz = 60f;
+                // PULSAR (defecto 7): la frecuencia de la pantalla se relee cada segundo (LTPO/cambios de modo);
+                // antes se leía una sola vez al arrancar el hilo.
+                android.view.Display display = null;
                 try {
-                    if (context != null) {
-                        android.view.Display d = ((android.view.WindowManager) context.getSystemService(android.content.Context.WINDOW_SERVICE)).getDefaultDisplay();
-                        if (d != null) displayHz = d.getRefreshRate();
-                    }
+                    display = ((android.view.WindowManager) context.getSystemService(android.content.Context.WINDOW_SERVICE)).getDefaultDisplay();
                 } catch (Throwable ignored) {}
-                if (displayHz <= 0f) displayHz = 60f;
-                vsyncPeriodNs = (long) (1_000_000_000L / displayHz);
+                float displayHz = readRefreshRate(display);
+                long vsyncPeriodNs = (long) (1_000_000_000L / displayHz);
+                long nextRefreshCheckNs = System.nanoTime() + 1_000_000_000L;
 
                 // Stream cadence (targetFps set in setup(...))
                 final int tfps = (targetFps > 0 ? targetFps : 60);
                 final long streamPeriodNs = (long) (1_000_000_000L / Math.max(1, tfps));
+                long periodNs = (preferLowerDelays ? vsyncPeriodNs : Math.max(vsyncPeriodNs, streamPeriodNs));
 
-
-                // Adaptive period selection to avoid added latency on high-refresh devices
-                final boolean highRefresh = displayHz >= 90f;
-                final boolean managedMode = (prefs != null && prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED);
-                // Use stream-aligned thresholds only on lower-refresh screens while in Balanced.
-                final long periodNs = (preferLowerDelays ? vsyncPeriodNs : Math.max(vsyncPeriodNs, streamPeriodNs));
-                boolean isC2Decoder = false;
-                try {
-                    String decName = videoDecoder.getName();
-                    if (decName != null) {
-                        isC2Decoder = decName.toLowerCase(java.util.Locale.US).startsWith("c2.");
-                    }
-                } catch (Throwable ignored) {}
-
-                // Aggressive/adaptive state
-                final double EWMA_ALPHA = 0.25;
                 final double MIN_FACTOR = 1.00;
-                final double MAX_FACTOR = 1.20;
 
-                long   lastDecoderPtsUs        = 0L;
                 long   lastPresentNs           = 0L;
                 long   lastDropNs              = 0L;
                 int    lateStreak              = 0;
                 int    tryAgainStreak          = 0;
                 int    recentDrops             = 0;
 
-                double ewmaInterArrivalNs      = (1_000_000_000.0 / Math.max(1, tfps));
-                double ewmaDecodeToPresentNs   = periodNs * 0.7;
-                double ewmaJitterNs            = periodNs * 0.1;
+                // Constante: la versión heredada nunca la actualizaba
+                final double ewmaJitterNs      = periodNs * 0.1;
 
                 BufferInfo info = new BufferInfo();
-                long lastOutputNs = System.nanoTime();
                 while (!stopping) {
-                    /* LATEST_ONLY_LOW_LATENCY */
-                    if (!preferLowerDelays) {
-                        try {
-                            android.media.MediaCodec.BufferInfo __tmpInfo = new android.media.MediaCodec.BufferInfo();
-                            int __idx = videoDecoder.dequeueOutputBuffer(__tmpInfo, 0);
-                            int __last = -1;
-                            long __lastPtsUs = -1L;
-
-                            // Drain non-blocking; keep only the newest buffer
-                            while (__idx >= 0) {
-                                telemetry.onDecoded(__tmpInfo.presentationTimeUs, System.nanoTime());
-                                if (__last >= 0) {
-                                    try { dropOutput(__last); } catch (Throwable ignored) {}
-                                }
-                                __last = __idx;
-                                __lastPtsUs = __tmpInfo.presentationTimeUs;
-                                __idx = videoDecoder.dequeueOutputBuffer(__tmpInfo, 0);
-                            }
-
-                            if (__last >= 0) {
-                                long __nowNs = System.nanoTime();
-                                releaseWithPolicy(__last, System.nanoTime());
-
-                                // Update decode->present EWMA and decode stats if we have a valid PTS
-                                if (__lastPtsUs >= 0) {
-                                    long __d2pNs = __nowNs - (__lastPtsUs * 1000L);
-                                    ewmaDecodeToPresentNs += EWMA_ALPHA * (__d2pNs - ewmaDecodeToPresentNs);
-                                }
-
-                                continue; // handled this iteration
-                            }
-                        } catch (Throwable ignored) {}
+                    // PULSAR (defecto 2): fuera el drenado "latest-only" que presentaba fotogramas por su cuenta
+                    // y competía con el Choreographer en modo Equilibrado (y asignaba un BufferInfo por vuelta).
+                    long loopNs = System.nanoTime();
+                    if (loopNs >= nextRefreshCheckNs) {
+                        nextRefreshCheckNs = loopNs + 1_000_000_000L;
+                        displayHz = readRefreshRate(display);
+                        vsyncPeriodNs = (long) (1_000_000_000L / displayHz);
+                        periodNs = (preferLowerDelays ? vsyncPeriodNs : Math.max(vsyncPeriodNs, streamPeriodNs));
                     }
-                    /* /LATEST_ONLY_LOW_LATENCY */
 
 
                     try {
@@ -1195,20 +1141,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             numFramesOut++;
                             telemetry.onDecoded(presentationTimeUs, System.nanoTime());
 
-                            // aggiorna inter-arrival
-                            if (lastDecoderPtsUs != 0L) {
-                                long interUs = presentationTimeUs - lastDecoderPtsUs;
-                                if (interUs > 0) {
-                                    double sample = interUs * 1000.0;
-                                    ewmaInterArrivalNs += EWMA_ALPHA * (sample - ewmaInterArrivalNs);
-                                }
-                            }
-                            lastDecoderPtsUs = presentationTimeUs;
-
                             // Render the latest frame now if frame pacing isn't in balanced mode
                             if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED) {
                                 // Get the last output buffer in the queue
-                                while ((outIndex = videoDecoder.dequeueOutputBuffer(info, getOutputDequeueTimeoutUs())) >= 0) {
+                                // PULSAR: sin espera (como Moonlight). Con el tiempo de espera de la cola, cada
+                                // fotograma esperaba hasta 2 ms a un posible siguiente antes de mostrarse.
+                                while ((outIndex = videoDecoder.dequeueOutputBuffer(info, 0)) >= 0) {
                                     dropOutput(lastIndex);
 
                                     numFramesOut++;
@@ -1349,29 +1287,22 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         doCodecRecoveryIfRequired(CR_FLAG_RENDER_THREAD);
                     }
                 }
-
-                /* WATCHDOG_C2_SLEEP */
-                try {
-                    final long __nowNs = System.nanoTime();
-                    if (__nowNs - lastOutputNs > 1_200_000_000L) { // ~1.2s without output → likely C2 sleep
-                        LimeLog.warning("Decoder watchdog: no output >1.2s, flushing codec to recover...");
-                        try {
-                            videoDecoder.flush();
-                        } catch (Throwable ignored) {}
-                        try {
-                            android.os.Bundle __poke = new android.os.Bundle();
-                            __poke.putInt("priority", 0);
-                            videoDecoder.setParameters(__poke);
-                        } catch (Throwable ignored) {}
-                        lastOutputNs = __nowNs;
-                    }
-                } catch (Throwable ignored) {}
+                // PULSAR (defecto 3): fuera el "watchdog C2" que había aquí. Solo corría al salir del bucle (al
+                // cerrar), así que nunca actuaba durante el stream; hacía un flush() inútil en el cierre.
             }
         };
         rendererThread.setName("Video - Renderer (MediaCodec)");
         rendererThread.setPriority(Thread.NORM_PRIORITY + 2);
         rendererThread.start();
     }
+    private static float readRefreshRate(android.view.Display display) {
+        float hz = 0f;
+        try {
+            if (display != null) hz = display.getRefreshRate();
+        } catch (Throwable ignored) {}
+        return hz > 0f ? hz : 60f;
+    }
+
     private boolean fetchNextInputBuffer() {
         long startTime;
         boolean codecRecovered;
@@ -1507,6 +1438,26 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         stopTelemetry();
+    }
+
+    /**
+     * Avisos de presentación de MediaCodec solo con panel o registro activos (la ruta por defecto no cambia).
+     * Se llama al configurar el decoder y al mostrar/ocultar el panel durante la sesión; MediaCodec lo admite en
+     * cualquier estado.
+     */
+    public void updateFrameRenderedTracking() {
+        TelemetryMonitor monitor = telemetryMonitor;
+        MediaCodec codec = videoDecoder;
+        if (codec == null || monitor == null || monitor.handler() == null) return;
+        try {
+            if (prefs.enablePerfOverlay || prefs.enablePerfLogging) {
+                codec.setOnFrameRenderedListener(monitor, monitor.handler());
+            } else {
+                codec.setOnFrameRenderedListener(null, null);
+            }
+        } catch (RuntimeException ignored) {
+            // Decoder liberado mientras tanto: nada que hacer
+        }
     }
 
     private void stopTelemetry() {

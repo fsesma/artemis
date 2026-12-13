@@ -120,4 +120,101 @@
         android:visibility="gone"
         android:elevation="9999dp" />
 
+    <!-- PULSAR: acceso rápido arrastrable (teclado de PC y sensibilidad del panel táctil).
+         No enfocables: el foco sigue en el stream y el mando no navega por ellos. -->
+    <LinearLayout
+        android:id="@+id/quickAccessBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="56dp"
+        android:layout_marginEnd="12dp"
+        android:orientation="vertical"
+        android:elevation="9999dp"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/quickKeyboardButton"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/floating_menu_button"
+            android:src="@drawable/ic_pc_keyboard"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:focusable="false"
+            android:contentDescription="@string/quick_pc_keyboard" />
+
+        <ImageButton
+            android:id="@+id/quickTouchpadButton"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/floating_menu_button"
+            android:src="@drawable/ic_touchpad_cursor"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:focusable="false"
+            android:contentDescription="@string/quick_touchpad_sensitivity" />
+    </LinearLayout>
+
+    <!-- PULSAR: panel flotante de sensibilidad del panel táctil del mando (se arrastra desde la cabecera) -->
+    <LinearLayout
+        android:id="@+id/touchpadSensitivityPanel"
+        android:layout_width="260dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="68dp"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:background="@drawable/bg_pulsar_panel"
+        android:clickable="true"
+        android:focusable="false"
+        android:elevation="9999dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/touchpadSensitivityHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/touchpadSensitivityLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#FFFFFFFF"
+                android:textSize="14sp" />
+
+            <ImageButton
+                android:id="@+id/touchpadSensitivityClose"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_close"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:focusable="false"
+                android:contentDescription="@string/close" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/touchpadSensitivitySeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:min="2"
+            android:max="60"
+            android:focusable="false" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/touchpad_sensitivity_hint"
+            android:textColor="#99FFFFFF"
+            android:textSize="11sp" />
+    </LinearLayout>
+
 </merge>
