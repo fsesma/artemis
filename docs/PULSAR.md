@@ -304,6 +304,16 @@ por defecto. Android puede agruparlos o retrasarlos, pero la marca de tiempo es 
 - Las dos pruebas de liberación fallan si se quita la corrección (comprobado por mutación).
 - **Sin validar en dispositivo**: no había teléfono conectado.
 
+**Corrección (2026‑12‑13): la sensibilidad no tenía efecto con un DualSense**
+- Android junta mando y panel táctil en un solo dispositivo (`KEYBOARD | GAMEPAD | MOUSE | TOUCHPAD | JOYSTICK |
+  SENSOR`, visto en el S24).
+- Por defecto, `ControllerHandler.tryHandleTouchpadEvent` envía el panel al PC como panel del mando virtual, en
+  coordenadas absolutas. La sensibilidad la decide el PC (por ejemplo, Steam) y nunca pasa por `TrackpadContext`.
+- El panel flotante incluye ahora la casilla "Mover el ratón del PC con esta sensibilidad" (`gamepadTouchpadAsMouse`).
+  Se aplica al momento y se guarda.
+- Con la casilla activa, los eventos van a `TrackpadContext`, que sí aplica la sensibilidad. Sin ella, el slider queda
+  deshabilitado y el texto lo explica.
+
 ### Fase 6 — Optimización (P0) medida en dispositivo (2026‑12‑13)
 
 **Cambios**
