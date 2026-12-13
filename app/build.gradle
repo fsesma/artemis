@@ -1,5 +1,12 @@
 apply plugin: 'com.android.application'
 
+// PULSAR: firma de producción desde keystore.properties (fuera de git). Sin ese archivo, la release sale sin firmar.
+def releaseKeystoreProps = new Properties()
+def releaseKeystoreFile = rootProject.file('keystore.properties')
+if (releaseKeystoreFile.exists()) {
+    releaseKeystoreFile.withInputStream { releaseKeystoreProps.load(it) }
+}
+
 android {
     // NDK r27b (27.1): mismo major que el r27 original de Artemis, es el instalado en el entorno de desarrollo
     ndkVersion "27.1.12297006"
@@ -65,6 +72,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseKeystoreFile.exists()) {
+            release {
+                storeFile rootProject.file(releaseKeystoreProps['storeFile'])
+                storePassword releaseKeystoreProps['storePassword']
+                keyAlias releaseKeystoreProps['keyAlias']
+                keyPassword releaseKeystoreProps['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Instalable junto a la versión release
@@ -76,6 +94,9 @@ android {
         }
         release {
             resValue "string", "app_label", "PULSAR"
+            if (releaseKeystoreFile.exists()) {
+                signingConfig signingConfigs.release
+            }
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

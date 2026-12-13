@@ -496,6 +496,16 @@ Límites honestos:
   - capturas en el S24 de la pantalla de PCs y de la lista de apps;
   - los Ajustes y el menú del juego no se revisaron en capturas.
 
+### Build de producción (2026‑12‑13)
+- La release se firma con una clave propia, `key/pulsar-release.jks` (RSA 4096, alias `pulsar`, CN=PULSAR).
+  `build.gradle` la lee de `keystore.properties` en la raíz del repo.
+- Los dos archivos están en `.gitignore`. Sin ellos, la release sale sin firmar, como antes.
+- **Hay que guardar una copia de seguridad de los dos.** Si se pierden, las actualizaciones ya no se instalarán
+  encima de la app publicada.
+- Las APK firmadas antes con la clave de depuración no se pueden actualizar con esta: hay que desinstalar una vez.
+- `gradlew clean` falla en ndk-build (`libopus: LOCAL_SRC_FILES points to a missing file`); `assembleRelease`
+  sin `clean` funciona.
+
 ## 9. Problemas conocidos
 
 ### Entorno de compilación
