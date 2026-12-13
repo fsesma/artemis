@@ -75,6 +75,18 @@
         <item>@string/pacing_balanced_alt</item>
         <item>@string/pacing_smoothness</item>
     </string-array>
+    <string-array name="performance_profile_names">
+        <item>@string/profile_stable</item>
+        <item>@string/profile_balanced</item>
+        <item>@string/profile_low_latency</item>
+        <item>@string/profile_custom</item>
+    </string-array>
+    <string-array name="performance_profile_values" translatable="false">
+        <item>stable</item>
+        <item>balanced</item>
+        <item>low_latency</item>
+        <item>custom</item>
+    </string-array>
     <string-array name="video_frame_pacing_values" translatable="false">
         <item>warp2</item>
         <item>warp</item>

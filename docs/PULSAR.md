@@ -358,6 +358,78 @@ quedan dentro del ruido.
   cola → pantalla son unos 2 vsync a 60 Hz. Mantener 120 Hz podría bajar esa latencia, pero hay que medirlo.
 - Ports P1 (ADPF, `KEY_LOW_LATENCY` tras `start()`, `setProducerThrottlingEnabled` en Android 17+) sin empezar.
 
+### Fase 7 — Funciones: perfiles, diagnósticos e informes (2026‑12‑13)
+
+**B. Perfiles de rendimiento** (Ajustes → Vídeo → "Perfil de rendimiento")
+
+Los perfiles solo tocan ajustes del cliente: el ritmo de fotogramas y las opciones de baja latencia del decodificador.
+
+| Perfil | Ritmo de fotogramas | Ultra baja latencia | LFR |
+|---|---|---|---|
+| Estable | Máxima fluidez | no | no |
+| Equilibrado (por defecto) | Equilibrado | no | no |
+| Baja latencia | Mínima latencia | sí | no |
+| Personalizado | lo que elija el usuario | ídem | ídem |
+
+- **Capacidades del dispositivo y del servidor:**
+  - "Ultra baja latencia" son claves de proveedor. `MediaCodecHelper` solo las aplica si el decodificador las
+    reconoce y, si la configuración falla, reintenta sin ellas.
+  - Resolución, FPS y bitrate siguen siendo los elegidos, porque dependen del servidor y de la red.
+  - No hay cambios de protocolo.
+- Con un perfil distinto de Personalizado, los tres ajustes individuales quedan deshabilitados en Ajustes.
+- `Equilibrado` es la configuración medida en la Fase 6. Coincide con los valores por defecto anteriores.
+- `Estable` y `Baja latencia` **no están medidos**.
+- `checkbox_forceTightThresholds`: se quita el ajuste huérfano. No hacía nada desde la Fase 6.
+
+**C, D, E. Informe de sesión** (Ajustes → Estadísticas → "Informes de sesión")
+
+Al terminar cada sesión con vídeo se guarda un informe de texto. Se guarda solo en el dispositivo, en
+`filesDir/informes_sesion` (los 20 últimos). Se puede ver y exportar en `.txt`.
+
+El informe se construye así:
+- `SessionReport` agrega cada tick de 1 Hz de `TelemetryMonitor`.
+- Los segundos de arranque, antes del primer fotograma, no cuentan.
+- La consulta del RTT de ENet pasa a hacerse en cada tick, también sin el panel activo. Es una lectura con mutex del
+  estado del peer.
+
+Contenido del informe:
+- **Red:**
+  - RTT y su variación (estimación de ENet, 1 muestra/s): media, p50, p95 y máximo.
+  - Fotogramas perdidos, eventos de pérdida y segundos con pérdidas.
+  - **Pausas de vídeo**: huecos de 500 ms o más entre fotogramas completos, y el mayor hueco. Es un contador nuevo
+    en `StreamTelemetry`.
+  - Avisos `CONN_STATUS_POOR`. Se cuentan aunque los avisos estén ocultos.
+  - FPS y bitrate recibidos por segundo: media, mínimo y máximo.
+  - Variación de llegada y reensamblado.
+- **Pantalla:**
+  - Frecuencias disponibles a la resolución actual y la frecuencia elegida.
+  - Frecuencia observada: mínimo, máximo y cambios.
+  - Fotogramas presentados, repetidos y descartados.
+  - Salida → pantalla.
+- **Decodificación:** media, p50, p95, p99 y máximo. Procesado en el host y recuperaciones del decodificador.
+- **Sistema:** CPU de la app (media y máximo), estado térmico máximo y segundos en severo o peor.
+- **Anomalías:**
+  - pérdidas;
+  - avisos de conexión;
+  - pausas;
+  - segundos con FPS por debajo del 90 % del objetivo;
+  - recuperaciones;
+  - descartes o repeticiones > 1 %;
+  - cambios de frecuencia;
+  - frecuencia insuficiente o no múltiplo del FPS (mismo criterio que `isRefreshRateGoodMatch`);
+  - estado térmico severo.
+
+Límites honestos:
+- Presentados y repetidos solo se miden con el panel o el registro de rendimiento activos (avisos de MediaCodec). Sin
+  ellos, el informe dice "no medida".
+- El RTT es la estimación suavizada de ENet en el canal de control. No es un ping del vídeo.
+- Las pausas y los FPS bajos pueden deberse a contenido estático, según cómo envíe el servidor. El informe lo advierte.
+- No hay contador nativo de paquetes perdidos. Las pérdidas se cuentan por fotogramas, a partir de los huecos de
+  numeración. Contar paquetes exige tocar moonlight-common-c (pregunta pendiente).
+- Sin probar en una sesión real de streaming, por petición del usuario. Lo cubren los tests de unidad y de Robolectric
+  (agregación, anomalías, almacén, pausas, perfiles y la pantalla de Ajustes real). En el S24, el APK release
+  instalado arranca la pantalla principal sin fallos; los Ajustes no se pueden abrir por adb (actividad no exportada).
+
 ## 9. Problemas conocidos
 
 ### Entorno de compilación

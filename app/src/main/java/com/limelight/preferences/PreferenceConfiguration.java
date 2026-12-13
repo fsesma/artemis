@@ -178,6 +178,14 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_LATENCY_TOAST = false;
     // PULSAR Fase 6: "Equilibrado" es el modo medido (0,03 % de fotogramas descartados); "latency" queda a elección
     private static final String DEFAULT_FRAME_PACING = "balanced";
+    // PULSAR Fase 7: perfil de rendimiento. Fija el ritmo de fotogramas y las opciones de baja latencia; "custom" los
+    // deja a elección. Por defecto "balanced", que equivale a los valores por defecto (la configuración medida).
+    static final String PERFORMANCE_PROFILE_PREF_STRING = "list_performance_profile";
+    public static final String PROFILE_CUSTOM = "custom";
+    static final String PROFILE_STABLE = "stable";
+    static final String PROFILE_BALANCED = "balanced";
+    static final String PROFILE_LOW_LATENCY = "low_latency";
+    private static final String DEFAULT_PERFORMANCE_PROFILE = PROFILE_BALANCED;
     private static final boolean DEFAULT_ABSOLUTE_MOUSE_MODE = false;
     private static final boolean DEFAULT_ENABLE_AUDIO_FX = false;
     private static final boolean DEFAULT_REDUCE_REFRESH_RATE = false;
@@ -355,6 +363,9 @@ public class PreferenceConfiguration {
     public boolean touchscreenTrackpad;
     public MoonBridge.AudioConfiguration audioConfiguration;
     public int framePacing;
+    /** Valor efectivo del ritmo de fotogramas (entryValues de video_frame_pacing_values), tras aplicar el perfil. */
+    public String framePacingValue = DEFAULT_FRAME_PACING;
+    public String performanceProfile = DEFAULT_PERFORMANCE_PROFILE;
     public boolean absoluteMouseMode;
     public boolean enableAudioFx;
     public boolean reduceRefreshRate;
@@ -607,6 +618,38 @@ public class PreferenceConfiguration {
                 .apply();
     }
 
+    /**
+     * PULSAR: aplica el perfil de rendimiento. Solo toca ajustes del cliente: el ritmo de fotogramas y las opciones
+     * de baja latencia del decodificador, que MediaCodecHelper solo usa si el decodificador las admite (si no,
+     * reintenta sin ellas). Resolución, FPS y bitrate siguen siendo los elegidos, porque dependen del servidor y
+     * de la red. "custom" (o un valor desconocido) deja los ajustes individuales.
+     */
+    static void applyPerformanceProfile(PreferenceConfiguration config) {
+        String pacing;
+        boolean ultraLowLatency;
+        switch (config.performanceProfile) {
+            case PROFILE_STABLE: // fluidez: no descarta fotogramas; a cambio, más latencia
+                pacing = "smoothness";
+                ultraLowLatency = false;
+                break;
+            case PROFILE_BALANCED: // la configuración medida en la fase 6
+                pacing = "balanced";
+                ultraLowLatency = false;
+                break;
+            case PROFILE_LOW_LATENCY:
+                pacing = "latency";
+                ultraLowLatency = true;
+                break;
+            default:
+                return;
+        }
+        config.framePacingValue = pacing;
+        config.framePacing = framePacingFromValue(pacing);
+        config.framePacingWarpFactor = 0;
+        config.enableUltraLowLatency = ultraLowLatency;
+        config.preferLowerDelays = false; // LFR es experimental: solo en "Personalizado"
+    }
+
     public static boolean getPreferLowerDelays(Context context) {
         SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
         // default true: favor lower delay unless user opts out
@@ -624,7 +667,10 @@ private static int getFramePacingValue(Context context) {
                     .apply();
         }
 
-        String str = prefs.getString(FRAME_PACING_PREF_STRING, DEFAULT_FRAME_PACING);
+        return framePacingFromValue(prefs.getString(FRAME_PACING_PREF_STRING, DEFAULT_FRAME_PACING));
+    }
+
+    static int framePacingFromValue(String str) {
         if (str.equals("latency")) {
             return FRAME_PACING_MIN_LATENCY;
         }
@@ -822,6 +868,7 @@ private static int getFramePacingValue(Context context) {
 
         config.videoFormat = getVideoFormatValue(context);
         config.framePacing = getFramePacingValue(context);
+        config.framePacingValue = prefs.getString(FRAME_PACING_PREF_STRING, DEFAULT_FRAME_PACING);
         config.preferLowerDelays = getPreferLowerDelays(context);
 
 
@@ -844,6 +891,8 @@ private static int getFramePacingValue(Context context) {
         config.enforceDisplayMode = prefs.getBoolean(ENFORCE_DISPLAY_MODE_PREF_STRING, DEFAULT_ENFORCE_DISPLAY_MODE);
         config.useVirtualDisplay = prefs.getBoolean(USE_VIRTUAL_DISPLAY_PREF_STRING, DEFAULT_USE_VIRTUAL_DISPLAY);
         config.enableUltraLowLatency = prefs.getBoolean(ENABLE_ULTRA_LOW_LATENCY_PREF_STRING, DEFAULT_ENABLE_ULTRA_LOW_LATENCY);
+        config.performanceProfile = prefs.getString(PERFORMANCE_PROFILE_PREF_STRING, DEFAULT_PERFORMANCE_PROFILE);
+        applyPerformanceProfile(config);
         config.enableSops = prefs.getBoolean(SOPS_PREF_STRING, DEFAULT_SOPS);
         config.playHostAudio = prefs.getBoolean(HOST_AUDIO_PREF_STRING, DEFAULT_HOST_AUDIO);
         config.smallIconMode = prefs.getBoolean(SMALL_ICONS_PREF_STRING, getDefaultSmallMode(context));

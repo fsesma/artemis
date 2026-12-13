@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Handler;
 import android.os.Vibrator;
 
@@ -43,6 +44,8 @@ import android.view.WindowInsets;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import com.limelight.pulsar.telemetry.SessionReport;
+
 import com.google.gson.Gson;
 import com.limelight.DebugInfoActivity;
 import com.limelight.BuildConfig;
@@ -57,6 +60,7 @@ import com.limelight.utils.PerformanceDataTracker;
 import com.limelight.utils.UiHelper;
 import org.json.JSONObject;
 import java.io.File;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -724,6 +728,23 @@ public class StreamSettings extends AppCompatActivity {
                 });
             }
 
+            _pref = findPreference("session_reports");
+            if (_pref != null) {
+                _pref.setOnPreferenceClickListener(preference -> {
+                    showSessionReports();
+                    return true;
+                });
+            }
+
+            ListPreference profilePref = findPreference("list_performance_profile");
+            if (profilePref != null) {
+                updateProfileDependents(profilePref.getValue());
+                profilePref.setOnPreferenceChangeListener((preference, newValue) -> {
+                    updateProfileDependents((String) newValue);
+                    return true;
+                });
+            }
+
             _pref = findPreference("export_keyboard_file");
             if (_pref != null) {
                 _pref.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
@@ -900,10 +921,83 @@ public class StreamSettings extends AppCompatActivity {
         int READ_REQUEST_CODE = 1001;
         int READ_REQUEST_SPECIAL_CODE = 1002;
         int WRITE_PERF_LOG_CODE = 1003;
+        int WRITE_SESSION_REPORT_CODE = 1004;
+        /** Informe pendiente de exportar (entre el selector de documento y onActivityResult). */
+        private File reportToExport;
+
+        /** PULSAR: el perfil de rendimiento fija estos ajustes; solo se editan en "Personalizado". */
+        private void updateProfileDependents(String profile) {
+            boolean custom = PreferenceConfiguration.PROFILE_CUSTOM.equals(profile);
+            for (String key : new String[]{"frame_pacing", "checkbox_ultra_low_latency", "pref_low_latency_frame_balance"}) {
+                Preference p = findPreference(key);
+                if (p != null) p.setEnabled(custom);
+            }
+        }
+
+        /** PULSAR: lista de informes de sesión guardados en el dispositivo. */
+        private void showSessionReports() {
+            Context ctx = requireContext();
+            File[] files = SessionReport.list(ctx);
+            if (files.length == 0) {
+                Toast.makeText(ctx, R.string.session_reports_empty, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String[] labels = new String[files.length];
+            for (int i = 0; i < files.length; i++) {
+                // Líneas 2 y 3 del informe: fecha/duración y servidor/app
+                String[] lines = readReport(files[i]).split("\n", 4);
+                labels[i] = lines.length >= 3 ? lines[1] + "\n" + lines[2] : files[i].getName();
+            }
+            new AlertDialog.Builder(ctx)
+                    .setTitle(R.string.title_session_reports)
+                    .setItems(labels, (d, which) -> showSessionReport(files[which]))
+                    .setNeutralButton(R.string.session_reports_delete_all, (d, w) -> {
+                        SessionReport.deleteAll(ctx);
+                        Toast.makeText(ctx, R.string.session_reports_deleted, Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton(R.string.close, null)
+                    .show();
+        }
+
+        private void showSessionReport(File file) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.title_session_reports)
+                    .setMessage(readReport(file))
+                    .setPositiveButton(R.string.session_report_export, (d, w) -> {
+                        reportToExport = file;
+                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("text/plain");
+                        intent.putExtra(Intent.EXTRA_TITLE, "pulsar_informe_" + file.getName());
+                        startActivityForResult(intent, WRITE_SESSION_REPORT_CODE);
+                    })
+                    .setNegativeButton(R.string.close, null)
+                    .show();
+        }
+
+        private String readReport(File file) {
+            try {
+                return SessionReport.read(file);
+            } catch (IOException e) {
+                return getString(R.string.session_report_read_error);
+            }
+        }
 
         @Override
         public void onActivityResult(int requestCode, int resultCode, Intent data) {
             super.onActivityResult(requestCode, resultCode, data);
+            if (requestCode == WRITE_SESSION_REPORT_CODE) {
+                File file = reportToExport;
+                reportToExport = null;
+                if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null || file == null) return;
+                try (OutputStream os = requireContext().getContentResolver().openOutputStream(data.getData())) {
+                    os.write(SessionReport.read(file).getBytes(StandardCharsets.UTF_8));
+                    Toast.makeText(getActivity(), R.string.file_exported_successfully, Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    Toast.makeText(getActivity(), getString(R.string.error_writing_file, e.getMessage()), Toast.LENGTH_LONG).show();
+                }
+                return;
+            }
             if (requestCode == WRITE_PERF_LOG_CODE && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
                 String text = new PerformanceDataTracker().toText(requireContext());
                 try (OutputStream os = requireContext().getContentResolver().openOutputStream(data.getData())) {

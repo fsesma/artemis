@@ -523,8 +523,6 @@
     <string name="summary_checkbox_enforce_display_mode">Fuerza el modo de pantalla óptimo.\nNecesario en algunos sistemas (como ColorOS) para aplicar bien la frecuencia y la resolución.</string>
     <string name="title_checkbox_ultra_low_latency">Latencia ultrabaja (experimental)</string>
     <string name="summary_checkbox_ultra_low_latency">Solo para Snapdragon 8 Gen 2, 8(s) Gen 3, 8 Elite y MediaTek.</string>
-    <string name="title_checkbox_forceTightThresholds">VSync estricto (experimental)</string>
-    <string name="summary_checkbox_forceTightThresholds">Umbrales de VSync más ajustados para bajar la latencia; puede aumentar los fotogramas descartados.</string>
     <string name="title_checkbox_use_virtual_display">Usar pantalla virtual</string>
     <string name="summary_checkbox_use_virtual_display">Usa la pantalla virtual por defecto.\nSe adapta automáticamente a la resolución y FPS del cliente para una transmisión sin ajustes.\nRequiere Apollo.</string>
     <string name="title_checkbox_resume_without_confirm">Reanudar al instante</string>
@@ -710,4 +708,64 @@
     <string name="kbd_end">Fin</string>
     <string name="kbd_pgup">RePág</string>
     <string name="kbd_pgdn">AvPág</string>
+
+    <!-- PULSAR Fase 7: perfiles de rendimiento -->
+    <string name="title_performance_profile">Perfil de rendimiento</string>
+    <string name="summary_performance_profile">Estable: máxima fluidez, más latencia. Equilibrado: la configuración medida. Baja latencia: mínima latencia y opciones de baja latencia del decodificador si las admite. Personalizado: usa los ajustes de abajo.</string>
+    <string name="profile_stable">Estable</string>
+    <string name="profile_balanced">Equilibrado</string>
+    <string name="profile_low_latency">Baja latencia</string>
+    <string name="profile_custom">Personalizado</string>
+
+    <!-- PULSAR Fase 7: informes de sesión (solo en el dispositivo) -->
+    <string name="title_session_reports">Informes de sesión</string>
+    <string name="summary_session_reports">Resumen de cada sesión: red, pantalla, decodificación y anomalías. Se guardan los 20 últimos, solo en este dispositivo.</string>
+    <string name="session_reports_empty">Todavía no hay informes. Se crean al terminar una sesión.</string>
+    <string name="session_reports_delete_all">Borrar todos</string>
+    <string name="session_reports_deleted">Informes borrados</string>
+    <string name="session_report_export">Exportar</string>
+    <string name="session_report_read_error">No se pudo leer el informe</string>
+    <string name="rep_title">PULSAR · Informe de sesión</string>
+    <string name="rep_duration">%1$d min %2$02d s</string>
+    <string name="rep_yes">sí</string>
+    <string name="rep_no">no</string>
+    <string name="rep_line_when">Fecha: %1$s · Duración: %2$s</string>
+    <string name="rep_line_host">Servidor: %1$s · App: %2$s</string>
+    <string name="rep_line_stream">Vídeo: %1$s %2$s a %3$d FPS · bitrate pedido: %4$s · decodificador: %5$s</string>
+    <string name="rep_line_profile">Perfil: %1$s · Ritmo de fotogramas: %2$s · Ultra baja latencia: %3$s</string>
+    <string name="rep_section_net">— Red —</string>
+    <string name="rep_line_rtt">RTT (estimación de ENet, 1 muestra/s): media %1$s · p50 %2$s · p95 %3$s · máx %4$s</string>
+    <string name="rep_line_rtt_var">Variación del RTT: media %1$s · p95 %2$s · máx %3$s</string>
+    <string name="rep_line_loss">Fotogramas perdidos: %1$d (%2$s) en %3$d eventos · segundos con pérdidas: %4$d de %5$d</string>
+    <string name="rep_line_pauses">Pausas de vídeo ≥ 0,5 s: %1$d · mayor hueco entre fotogramas: %2$s</string>
+    <string name="rep_line_poor">Avisos de conexión deficiente: %1$d</string>
+    <string name="rep_line_rx">FPS recibidos (por segundo): media %1$s · mín %2$s · máx %3$s</string>
+    <string name="rep_line_bitrate">Bitrate recibido (por segundo): media %1$s · mín %2$s · máx %3$s</string>
+    <string name="rep_line_arrival">Variación de la llegada de fotogramas: %1$s · reensamblado medio: %2$s</string>
+    <string name="rep_section_display">— Pantalla —</string>
+    <string name="rep_line_modes">Frecuencias disponibles a esta resolución: %1$s · elegida: %2$s</string>
+    <string name="rep_line_hz">Frecuencia observada: mín %1$s · máx %2$s · cambios: %3$d</string>
+    <string name="rep_line_presented">Presentados: %1$s FPS · refrescos repetidos ≈%2$d · descartados: %3$d</string>
+    <string name="rep_line_present_lat">Salida del decodificador → pantalla: p50 %1$s · p95 %2$s</string>
+    <string name="rep_presented_na">Presentación: no medida (activa las estadísticas en pantalla o el registro de rendimiento) · descartados: %1$d</string>
+    <string name="rep_section_decode">— Decodificación —</string>
+    <string name="rep_line_decode">Decodificación: media %1$s · p50 %2$s · p95 %3$s · p99 %4$s · máx %5$s</string>
+    <string name="rep_line_host_lat">Procesado en el servidor (informado por el host): media %1$s · máx %2$s</string>
+    <string name="rep_line_recoveries">Recuperaciones del decodificador: %1$d</string>
+    <string name="rep_section_system">— Sistema —</string>
+    <string name="rep_line_cpu">CPU de la app: media %1$s · máx %2$s</string>
+    <string name="rep_line_thermal">Estado térmico máximo: %1$s · segundos en severo o peor: %2$d</string>
+    <string name="rep_section_anomalies">— Anomalías detectadas —</string>
+    <string name="rep_no_anomalies">Ninguna.</string>
+    <string name="rep_anom_loss">Pérdidas de red: %1$d fotogramas en %2$d s.</string>
+    <string name="rep_anom_poor">El cliente avisó de conexión deficiente %1$d veces.</string>
+    <string name="rep_anom_pauses">%1$d pausas de vídeo de 0,5 s o más (la mayor, %2$s). Puede ser contenido estático o un corte de red.</string>
+    <string name="rep_anom_low_fps">FPS recibidos por debajo del 90 %% de %2$d durante %1$d s. Puede ser contenido estático o el servidor sin alcanzar el objetivo.</string>
+    <string name="rep_anom_recoveries">El decodificador tuvo que recuperarse %1$d veces.</string>
+    <string name="rep_anom_dropped">Se descartaron %1$d fotogramas decodificados (%2$s).</string>
+    <string name="rep_anom_repeated">≈%1$d refrescos repitieron fotograma (%2$s): tirones visibles.</string>
+    <string name="rep_anom_hz_changes">La frecuencia de la pantalla cambió %1$d veces durante la sesión.</string>
+    <string name="rep_anom_hz_too_low">La pantalla a %1$s no puede mostrar los %2$d FPS del stream.</string>
+    <string name="rep_anom_hz_judder">La pantalla a %1$s no es múltiplo de %2$d FPS: posible judder (ritmo irregular).</string>
+    <string name="rep_anom_thermal">Estado térmico severo o peor durante %1$d s: posible limitación por temperatura.</string>
 </resources>

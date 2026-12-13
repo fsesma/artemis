@@ -19,19 +19,23 @@ public final class StreamTelemetry {
         long reassemblyMsSum, reassemblyN;
         long arrivalN;
         double arrivalSumUs, arrivalSumSqUs;
+        long maxGapUs, pauses;
         final Histogram decode = new Histogram();
         final Histogram present = new Histogram();
         final Histogram host = new Histogram();
 
         void clear() {
             received = decoded = rendered = displayed = dropped = lost = lossEvents = repeated = recoveries = 0;
-            bytes = reassemblyMsSum = reassemblyN = arrivalN = 0;
+            bytes = reassemblyMsSum = reassemblyN = arrivalN = maxGapUs = pauses = 0;
             arrivalSumUs = arrivalSumSqUs = 0;
             decode.clear();
             present.clear();
             host.clear();
         }
     }
+
+    /** Hueco entre fotogramas completos a partir del cual se cuenta una pausa de vídeo. */
+    static final long PAUSE_US = 500_000;
 
     // Anillo PTS -> instante de entrada al decodificador / de salida. 64 entradas = medio segundo a 120 FPS.
     private static final int RING = 64;
@@ -102,7 +106,14 @@ public final class StreamTelemetry {
             session.reassemblyN++;
         }
         if (lastArrivalNs != 0) {
-            double us = (nowNs - lastArrivalNs) / 1000.0;
+            long gapUs = (nowNs - lastArrivalNs) / 1000;
+            if (gapUs > window.maxGapUs) window.maxGapUs = gapUs;
+            if (gapUs > session.maxGapUs) session.maxGapUs = gapUs;
+            if (gapUs >= PAUSE_US) {
+                window.pauses++;
+                session.pauses++;
+            }
+            double us = gapUs;
             if (us > 0 && us < 1_000_000) {
                 window.arrivalN++;
                 window.arrivalSumUs += us;
@@ -221,6 +232,8 @@ public final class StreamTelemetry {
         s.lossEvents = c.lossEvents;
         s.repeated = c.repeated;
         s.recoveries = c.recoveries;
+        s.pauses = c.pauses;
+        s.maxGapMs = c.maxGapUs == 0 ? Double.NaN : c.maxGapUs / 1000.0;
         double secs = Math.max(s.seconds, 1e-3);
         s.receivedFps = c.received / secs;
         s.decodedFps = c.decoded / secs;
@@ -268,5 +281,8 @@ public final class StreamTelemetry {
         public double reassemblyMean;
         /** Desviación típica del intervalo entre llegadas de fotogramas completos. */
         public double arrivalJitterMs;
+        /** Mayor hueco entre fotogramas completos y huecos de al menos {@link #PAUSE_US}. */
+        public double maxGapMs;
+        public long pauses;
     }
 }

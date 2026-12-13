@@ -35,6 +35,7 @@ import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.pulsar.telemetry.SessionReport;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.DragClickListener;
 import com.limelight.ui.GameGestures;
@@ -112,6 +113,7 @@ import java.util.Queue;
 import java.util.ArrayDeque;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.security.cert.CertificateFactory;
@@ -185,6 +187,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private String appName;
     private NvApp app;
     private float desiredRefreshRate;
+    private long sessionStartMs = System.currentTimeMillis();
 
     private InputCaptureProvider inputCaptureProvider;
     private int modifierFlags = 0;
@@ -1647,14 +1650,64 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         displayWidth + "x" + displayHeight,
                         prefConfig.fps + " FPS",
                         decoderRenderer.getAverageDecoderLatency() + " ms",
-                        PreferenceConfiguration.getSelectedFramePacingName(getBaseContext()),
+                        prefConfig.framePacingValue,
                         formatCurrentTime(System.currentTimeMillis())
                 );
             }
 
+            saveSessionReport();
         }
 
         finish();
+    }
+
+    /** PULSAR Fase 7: informe de fin de sesión, guardado solo en el dispositivo (Ajustes → Informes de sesión). */
+    private void saveSessionReport() {
+        SessionReport.Info info = new SessionReport.Info();
+        info.startMs = sessionStartMs;
+        info.host = pcName;
+        info.app = appName;
+        info.profile = entryName(R.array.performance_profile_names, R.array.performance_profile_values, prefConfig.performanceProfile);
+        info.framePacing = entryName(R.array.video_frame_pacing_names, R.array.video_frame_pacing_values, prefConfig.framePacingValue);
+        info.ultraLowLatency = prefConfig.enableUltraLowLatency;
+        info.requestedKbps = prefConfig.bitrate;
+        info.chosenHz = desiredRefreshRate;
+        info.supportedHz = supportedRefreshRates(getWindowManager().getDefaultDisplay());
+        String text = decoderRenderer.getSessionReport().format(this, decoderRenderer.getSessionSnapshot(), info);
+        if (text == null) return;
+        Context app = getApplicationContext();
+        long now = System.currentTimeMillis();
+        new Thread(() -> {
+            try {
+                SessionReport.save(app, now, text);
+            } catch (IOException e) {
+                LimeLog.warning("No se pudo guardar el informe de sesión: " + e);
+            }
+        }, "PULSAR informe").start();
+    }
+
+    private String entryName(int namesRes, int valuesRes, String value) {
+        String[] names = getResources().getStringArray(namesRes);
+        String[] values = getResources().getStringArray(valuesRes);
+        for (int i = 0; i < values.length && i < names.length; i++) {
+            if (values[i].equals(value)) return names[i];
+        }
+        return value;
+    }
+
+    /** Frecuencias de refresco disponibles a la resolución actual de la pantalla, sin repetir y ordenadas. */
+    static float[] supportedRefreshRates(Display display) {
+        Display.Mode current = display.getMode();
+        java.util.TreeSet<Integer> rates = new java.util.TreeSet<>();
+        for (Display.Mode m : display.getSupportedModes()) {
+            if (m.getPhysicalWidth() == current.getPhysicalWidth() && m.getPhysicalHeight() == current.getPhysicalHeight()) {
+                rates.add(Math.round(m.getRefreshRate()));
+            }
+        }
+        float[] out = new float[rates.size()];
+        int i = 0;
+        for (int r : rates) out[i++] = r;
+        return out;
     }
 
     public static String formatCurrentTime(long currentTimeMillis) {
@@ -3422,6 +3475,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void connectionStatusUpdate(final int connectionStatus) {
+        // PULSAR: el informe de sesión cuenta los avisos aunque estén ocultos en pantalla
+        if (connectionStatus == MoonBridge.CONN_STATUS_POOR && decoderRenderer != null) {
+            decoderRenderer.getSessionReport().onPoorConnection();
+        }
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -3462,6 +3519,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 connected = true;
                 connecting = false;
+                sessionStartMs = System.currentTimeMillis();
                 updatePipAutoEnter();
 
                 // Hide the mouse cursor now after a short delay.

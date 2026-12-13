@@ -36,6 +36,7 @@ public final class TelemetryMonitor implements MediaCodec.OnFrameRenderedListene
 
     private final Context context;
     private final StreamTelemetry telemetry;
+    private final SessionReport report;
     private final PreferenceConfiguration prefs;
     private final PerfOverlayListener listener;
     private final Display display;
@@ -49,10 +50,11 @@ public final class TelemetryMonitor implements MediaCodec.OnFrameRenderedListene
     private double bestDecodeMs = Double.NaN;
     private String bestText = "";
 
-    public TelemetryMonitor(Context context, StreamTelemetry telemetry, PreferenceConfiguration prefs,
-                            PerfOverlayListener listener, Display display) {
+    public TelemetryMonitor(Context context, StreamTelemetry telemetry, SessionReport report,
+                            PreferenceConfiguration prefs, PerfOverlayListener listener, Display display) {
         this.context = context.getApplicationContext();
         this.telemetry = telemetry;
+        this.report = report;
         this.prefs = prefs;
         this.listener = listener;
         this.display = display;
@@ -105,9 +107,12 @@ public final class TelemetryMonitor implements MediaCodec.OnFrameRenderedListene
                 telemetry.setExpectedFrameIntervalNs((long) Math.max(1e9 / s.streamFps, 1e9 / sys.displayHz));
             }
 
+            // Consulta del RTT de ENet: barata (lee el estado del peer), así el informe de sesión siempre la tiene
+            long rtt = MoonBridge.getEstimatedRttInfo();
+            report.onSecond(s, sys.cpuPercent, sys.thermalStatus, sys.displayHz, rtt);
+
             boolean overlay = prefs.enablePerfOverlay;
             if (overlay || prefs.enablePerfLogging) {
-                long rtt = MoonBridge.getEstimatedRttInfo();
                 String full = formatFull(context, s, sys, rtt, MoonBridge.getPendingVideoFrames());
                 if (prefs.enablePerfLogging) trackBest(s, full);
                 Log.i(LOG_TAG, formatLogLine(s, sys, rtt, MoonBridge.getPendingVideoFrames()));
@@ -236,11 +241,11 @@ public final class TelemetryMonitor implements MediaCodec.OnFrameRenderedListene
         return Double.isNaN(v) ? NA : String.format(Locale.getDefault(), "%.1f ms", v);
     }
 
-    private static String mbps(double v) {
+    static String mbps(double v) {
         return Double.isNaN(v) ? NA : String.format(Locale.getDefault(), "%.1f Mbps", v);
     }
 
-    private static String hz(double v) {
+    static String hz(double v) {
         return Double.isNaN(v) || v <= 0 ? NA : String.format(Locale.getDefault(), "%.0f Hz", v);
     }
 

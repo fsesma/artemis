@@ -7,7 +7,7 @@
     <PreferenceCategory
         android:key="category_video_settings"
         android:title="@string/category_video_settings"
-        app:initialExpandedChildrenCount="3"
+        app:initialExpandedChildrenCount="4"
         app:iconSpaceReserved="false">
         <ListPreference
             android:defaultValue="1280x720"
@@ -37,6 +37,14 @@
             seekbar:keyStep="1000"
             seekbar:min="500"
             seekbar:step="500" />
+        <ListPreference
+            android:defaultValue="balanced"
+            android:entries="@array/performance_profile_names"
+            android:entryValues="@array/performance_profile_values"
+            android:key="list_performance_profile"
+            android:summary="@string/summary_performance_profile"
+            android:title="@string/title_performance_profile"
+            app:iconSpaceReserved="false" />
         <com.limelight.preferences.SeekBarPreference
             android:dialogMessage="@string/summary_seekbar_metered_bitrate"
             android:key="seekbar_metered_bitrate_kbps"
@@ -70,12 +78,6 @@
             android:key="checkbox_ultra_low_latency"
             android:summary="@string/summary_checkbox_ultra_low_latency"
             android:title="@string/title_checkbox_ultra_low_latency"
-            app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_forceTightThresholds"
-            android:summary="@string/summary_checkbox_forceTightThresholds"
-            android:title="@string/title_checkbox_forceTightThresholds"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="false"
@@ -839,13 +841,18 @@
     <PreferenceCategory
         android:key="category_perf_monitor_settings"
         android:title="@string/category_perf_monitor_settings"
-        app:initialExpandedChildrenCount="1"
+        app:initialExpandedChildrenCount="2"
         app:iconSpaceReserved="false">
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="checkbox_enable_perf_overlay"
             android:summary="@string/summary_enable_perf_overlay"
             android:title="@string/title_enable_perf_overlay"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="session_reports"
+            android:summary="@string/summary_session_reports"
+            android:title="@string/title_session_reports"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="false"

@@ -19,6 +19,7 @@ import com.limelight.R;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.pulsar.telemetry.SessionReport;
 import com.limelight.pulsar.telemetry.StreamTelemetry;
 import com.limelight.pulsar.telemetry.TelemetryMonitor;
 
@@ -47,6 +48,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     // PULSAR telemetría: colector de la sesión (siempre activo) y bucle de 1 Hz (panel y registro)
     private final StreamTelemetry telemetry = new StreamTelemetry();
+    private final SessionReport sessionReport = new SessionReport();
     private volatile TelemetryMonitor telemetryMonitor; // se crea en setup(); lo leen otros hilos
 
     // When preferLowerDelays=true we use this configurable timeout (µs) for output dequeue.
@@ -721,7 +723,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.refreshRate = redrawRate;
 
         telemetry.setStreamInfo(codecLabel(format), initialWidth, initialHeight, targetFps);
-        telemetryMonitor = new TelemetryMonitor(activity, telemetry, prefs, perfListener,
+        telemetryMonitor = new TelemetryMonitor(activity, telemetry, sessionReport, prefs, perfListener,
                 activity.getWindowManager().getDefaultDisplay());
         telemetryMonitor.start();
 
@@ -1894,6 +1896,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     public int getAverageDecoderLatency() {
         double mean = telemetry.sessionSnapshot().decodeMean;
         return Double.isNaN(mean) ? 0 : (int) Math.round(mean);
+    }
+
+    public SessionReport getSessionReport() {
+        return sessionReport;
+    }
+
+    public StreamTelemetry.Snapshot getSessionSnapshot() {
+        return telemetry.sessionSnapshot();
     }
 
     public Boolean performanceWasTracked() {
